@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"RedVelvet Cheese Slc\",\n      \"quantity\": 1,\n      \"unit_price\": null,\n      \"amount\": 38000\n    },\n    {\n      \"description\": \"Chicken Baked Rice\",\n      \"quantity\": 1,\n      \"unit_price\": null,\n      \"amount\": 55000\n    },\n    {\n      \"description\": \"Fish n Chips\",\n      \"quantity\": 1,\n      \"unit_price\": null,\n      \"amount\": 65000\n    },\n    {\n      \"description\": \"Mushroom Soup\",\n      \"quantity\": 1,\n      \"unit_price\": null,\n      \"amount\": 35000\n    },\n    {\n      \"description\": \"Chamomile\",\n      \"quantity\": 1,\n      \"unit_price\": null,\n      \"amount\": 25000\n    },\n    {\n      \"description\": \"Iced Tea\",\n      \"quantity\": 1,\n      \"unit_price\": null,\n      \"amount\": 20000\n    }\n  ],\n  \"subtotal\": 238000,\n  \"discount_amount\": 0,\n  \"service_charge\": 17850,\n  \"tax_amount\": 25585,\n  \"total_amount\": 281435\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1986,
+ "completion_tokens": 362,
+ "latency_s": 6.547,
+ "model": "qwen3.5-9b-24k",
+ "created": "2026-12-15T17:48:09+00:00"
+}

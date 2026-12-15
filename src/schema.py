@@ -75,8 +75,15 @@ class RuleViolation(BaseModel):
 class CorrectionStep(BaseModel):
     iteration: int
     violations_before: int
-    violations_after: int
+    violations_after: int | None = Field(
+        description="Violations of the merged revision; None if its output could not be parsed"
+    )
     accepted: bool
+    changed_fields: list[str] = Field(
+        default_factory=list,
+        description="Flagged paths whose value the revision changed ('line_items' if the whole "
+        "list was replaced)",
+    )
 
 
 class CallStats(BaseModel):

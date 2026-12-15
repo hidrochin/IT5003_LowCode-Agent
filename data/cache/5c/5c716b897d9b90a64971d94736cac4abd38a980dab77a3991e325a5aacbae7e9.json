@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"J.STB PROMO\",\n      \"quantity\": null,\n      \"unit_price\": null,\n      \"amount\": 17500\n    },\n    {\n      \"description\": \"Y.B.BAT\",\n      \"quantity\": null,\n      \"unit_price\": null,\n      \"amount\": 46000\n    },\n    {\n      \"description\": \"Y.BASO PROM\",\n      \"quantity\": null,\n      \"unit_price\": null,\n      \"amount\": 27500\n    }\n  ],\n  \"subtotal\": 91000,\n  \"discount_amount\": 0,\n  \"service_charge\": 0,\n  \"tax_amount\": null,\n  \"total_amount\": 91000\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1786,
+ "completion_tokens": 217,
+ "latency_s": 4.13,
+ "model": "qwen3.5-9b-24k",
+ "created": "2026-12-15T17:49:07+00:00"
+}

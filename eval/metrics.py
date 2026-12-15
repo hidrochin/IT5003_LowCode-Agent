@@ -26,6 +26,7 @@ from src.schema import (
     GroundTruthRecord,
     InvoiceData,
     RuleName,
+    RuleViolation,
 )
 
 Scores = dict[str, bool]
@@ -35,6 +36,7 @@ COUNT_KEY = "line_items.count"
 SUBSETS: tuple[str, ...] = ("all", "vn", "cord")
 
 _ITEM_INDEX_RE = re.compile(r"^line_items\[\d+\]\.")
+_ITEM_PATH_RE = re.compile(rf"line_items\[\d+\]\.({'|'.join(LINE_ITEM_FIELDS)})")
 
 
 @dataclass(frozen=True)
@@ -247,6 +249,31 @@ def paired_change_by_field(
     return {g: paired_change(b_list, c_list, [g]) for g in groups}
 
 
+def flagged_keys(violations: Iterable[RuleViolation], keys: Collection[str]) -> set[str]:
+    """Scored keys implicated by validator violations, among a record's `keys`.
+
+    A scalar name or `line_items[i].field` path maps to the same key; `line_items` maps to
+    every `line_items[i].*` key plus `line_items.count`. Paths of unlabeled fields have no key
+    and are dropped.
+    """
+    keys = set(keys)
+    out: set[str] = set()
+    for v in violations:
+        for path in v.fields:
+            if path == "line_items":
+                out |= {k for k in keys if k.startswith("line_items[") or k == COUNT_KEY}
+            elif path in SCALAR_FIELDS or _ITEM_PATH_RE.fullmatch(path):
+                out |= {path} & keys
+            else:
+                raise ValueError(f"unknown violation path: {path!r}")
+    return out
+
+
+def restrict(scores: Scores, keys: Collection[str]) -> Scores:
+    """`scores` limited to `keys`, e.g. to the flagged keys before `paired_change`."""
+    return {k: ok for k, ok in scores.items() if k in keys}
+
+
 # ---------------------------------------------------------------- validity and cost
 
 
@@ -258,12 +285,16 @@ def invalid_rate(
 
     `rules` restricts which violations count (e.g. `["line_item_math", "subtotal_sum",
     "grand_total"]` for math-invalid, `["date_format"]` for format-invalid). A None response
-    (extraction failed, no record produced) counts as invalid.
+    (extraction failed, no record produced) counts as invalid only without `rules`: a parse
+    failure broke no particular rule, so it is not math- or format-invalid. It stays in the
+    denominator either way; failures are reported separately.
     """
     num = den = 0
     for r in responses:
         den += 1
-        if r is None or any(rules is None or v.rule in rules for v in r.validation_errors):
+        if r is None:
+            num += rules is None
+        elif any(rules is None or v.rule in rules for v in r.validation_errors):
             num += 1
     return Ratio(num, den)
 

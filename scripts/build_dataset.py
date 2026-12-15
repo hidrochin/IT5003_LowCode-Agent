@@ -9,12 +9,15 @@ build-cord
     CC BY 4.0) into data/raw/ (gitignored), maps each receipt's `gt_parse` labels into
     `InvoiceData`, drops receipts whose labels can't be mapped cleanly or contradict our
     validation rules, picks 15 easy + 15 hard receipts deterministically, writes
-    data/images/cord_NNN.jpg, replaces the cord records in data/ground_truth.json (other subsets
-    are preserved), and writes data/cord_provenance.json (id -> original split/index, the
-    dataset revision, and every exclusion with its reason).
+    data/images/cord_NNN.jpg, replaces the cord records in data/ground_truth.json (the tracked,
+    CORD-only file; vn records live in data/local/ground_truth_vn.json and are never touched),
+    and writes data/cord_provenance.json (id -> original split/index, the dataset revision, and
+    every exclusion with its reason).
 
 check
-    Integrity checker over the whole data/ground_truth.json. Exits non-zero on real errors.
+    Integrity checker over the combined ground truth (data/ground_truth.json + the local
+    data/local/ground_truth_vn.json if present, via eval.dataset.load_ground_truth). Exits
+    non-zero on real errors, including vn data outside data/local/ (the repo is public).
 
 Label mapping (CORD `gt_parse` -> InvoiceData), from the actual JSON, not the README:
     menu.nm          -> line_items[].description
@@ -64,6 +67,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from eval.dataset import cord_gt_path, load_ground_truth, vn_gt_path, vn_images_dir  # noqa: E402
 from src.schema import (  # noqa: E402
     SCALAR_FIELDS,
     GroundTruth,
@@ -74,7 +78,7 @@ from src.schema import (  # noqa: E402
 
 DATA = ROOT / "data"
 IMAGES = DATA / "images"
-GT_PATH = DATA / "ground_truth.json"
+GT_PATH = cord_gt_path(DATA)
 PROVENANCE_PATH = DATA / "cord_provenance.json"
 RAW_DIR = DATA / "raw" / "cord-v2"
 
@@ -399,11 +403,12 @@ def build_cord() -> int:
                 "tier": tier,
             }
 
-    # Merge: keep every non-cord record, replace the cord ones.
+    # Merge: keep every other non-local record, replace the cord ones. vn never goes in this
+    # tracked file (it lives in data/local/ground_truth_vn.json).
     kept = []
     if GT_PATH.exists():
         old = GroundTruth.model_validate_json(GT_PATH.read_text(encoding="utf-8"))
-        kept = [r for r in old.records if r.subset != "cord"]
+        kept = [r for r in old.records if r.subset not in ("cord", "vn")]
     gt_out = GroundTruth(records=[*kept, *records])
     GT_PATH.write_text(
         json.dumps(gt_out.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n",
@@ -454,13 +459,14 @@ def check() -> int:
     errors: list[str] = []
     warnings: list[str] = []
 
-    if not GT_PATH.exists():
-        print(f"ERROR: {GT_PATH.relative_to(ROOT)} not found")
+    gt_path, vn_path = cord_gt_path(DATA), vn_gt_path(DATA)
+    if not gt_path.exists():
+        print(f"ERROR: {_show(gt_path)} not found")
         return 1
     try:
-        gt = GroundTruth.model_validate_json(GT_PATH.read_text(encoding="utf-8"))
-    except Exception as e:  # pydantic.ValidationError or bad JSON
-        print(f"ERROR: {GT_PATH.relative_to(ROOT)} does not match schema.GroundTruth:\n{e}")
+        gt = load_ground_truth(DATA)
+    except Exception as e:  # pydantic.ValidationError, bad JSON, or vn data in the wrong file
+        print(f"ERROR: cannot load the ground truth ({_show(gt_path)} + {_show(vn_path)}):\n{e}")
         return 1
 
     ids = Counter(r.id for r in gt.records)
@@ -481,8 +487,9 @@ def check() -> int:
             errors.append(f"{r.id}: invalid labeled_fields {bad}")
         if len(set(r.labeled_fields)) != len(r.labeled_fields):
             warnings.append(f"{r.id}: duplicate entries in labeled_fields")
+        # On vn a labeled null means "not printed, must be null"; elsewhere it is a mapping bug.
         for f in r.labeled_fields:
-            if f in SCALAR_FIELDS and getattr(r.label, f) is None:
+            if f in SCALAR_FIELDS and getattr(r.label, f) is None and r.subset != "vn":
                 errors.append(f"{r.id}: {f} is labeled but its value is null")
         if "line_items" in r.labeled_fields and not r.label.line_items:
             errors.append(f"{r.id}: line_items labeled but empty")
@@ -492,6 +499,8 @@ def check() -> int:
                 errors.append(f"{r.id}: CORD has no labels for {leaked}")
             if r.tier is None:
                 warnings.append(f"{r.id}: cord record without tier")
+        if r.subset == "vn" and not r.image.startswith("local/"):
+            errors.append(f"{r.id}: vn image {r.image} is outside data/local/ (the repo is public)")
 
     # Ground truth should not trip our own rules (would make the loop chase phantom errors).
     try:
@@ -503,9 +512,14 @@ def check() -> int:
             for v in validate(r.label):
                 warnings.append(f"{r.id}: label violates rule {v.rule}: {v.message}")
 
-    if IMAGES.is_dir():
-        for p in sorted(IMAGES.iterdir()):
-            if p.suffix.lower() in (".jpg", ".jpeg", ".png", ".pdf") and p.resolve() not in referenced:
+    for folder in (IMAGES, vn_images_dir(DATA)):
+        if not folder.is_dir():
+            continue
+        for p in sorted(folder.iterdir()):
+            if folder == IMAGES and p.name.startswith("vn_"):
+                errors.append(f"{p.relative_to(DATA)}: vn image in a tracked folder; it belongs "
+                              "in data/local/images/ (the repo is public)")
+            elif p.suffix.lower() in (".jpg", ".jpeg", ".png", ".pdf") and p.resolve() not in referenced:
                 warnings.append(f"unreferenced image {p.relative_to(DATA)}")
 
     by_subset = Counter(r.subset for r in gt.records)
@@ -515,7 +529,8 @@ def check() -> int:
     if by_subset["cord"] != EXPECTED_CORD:
         warnings.append(f"cord subset has {by_subset['cord']} records (expected {EXPECTED_CORD})")
 
-    print(f"{GT_PATH.relative_to(ROOT)}: {len(gt.records)} records (version {gt.version})")
+    sources = _show(gt_path) + (f" + {_show(vn_path)}" if vn_path.exists() else "")
+    print(f"{sources}: {len(gt.records)} records (version {gt.version})")
     for subset in ("vn", "cord"):
         tiers = ", ".join(
             f"{t or 'untiered'} {c}" for (s, t), c in sorted(by_tier.items(), key=str) if s == subset
@@ -529,11 +544,18 @@ def check() -> int:
     return 1 if errors else 0
 
 
+def _show(path: Path) -> str:
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("build-cord", help="download CORD-v2 test split and build the cord subset")
-    sub.add_parser("check", help="integrity check of data/ground_truth.json")
+    sub.add_parser("check", help="integrity check of the CORD + local vn ground truth")
     args = parser.parse_args()
     sys.exit(build_cord() if args.cmd == "build-cord" else check())
 

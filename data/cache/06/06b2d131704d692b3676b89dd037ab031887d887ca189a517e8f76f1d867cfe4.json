@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"5001-Corn Flakes Cookies\",\n      \"quantity\": 1,\n      \"unit_price\": 56000,\n      \"amount\": 56000\n    },\n    {\n      \"description\": \"5003-Chokoreto Cookies\",\n      \"quantity\": 1,\n      \"unit_price\": 62000,\n      \"amount\": 62000\n    },\n    {\n      \"description\": \"6002-Plastic Bag Medium\",\n      \"quantity\": 1,\n      \"unit_price\": 0,\n      \"amount\": 0\n    }\n  ],\n  \"subtotal\": null,\n  \"discount_amount\": 0,\n  \"service_charge\": 0,\n  \"tax_amount\": null,\n  \"total_amount\": 118000\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1072,
+ "completion_tokens": 237,
+ "latency_s": 4.454,
+ "model": "qwen3.5-9b-24k",
+ "created": "2026-12-15T17:49:40+00:00"
+}

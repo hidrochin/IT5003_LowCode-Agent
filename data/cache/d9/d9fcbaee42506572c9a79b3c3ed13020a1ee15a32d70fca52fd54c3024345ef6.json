@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"[MD] SOFT STEAMED CHEESEC\",\n      \"quantity\": 2,\n      \"unit_price\": null,\n      \"amount\": 20000\n    },\n    {\n      \"description\": \"[MD] SOFT STEAMED CHOCOCA\",\n      \"quantity\": 2,\n      \"unit_price\": null,\n      \"amount\": 20000\n    }\n  ],\n  \"subtotal\": 40000,\n  \"discount_amount\": 0,\n  \"service_charge\": 0,\n  \"tax_amount\": null,\n  \"total_amount\": 40000\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1666,
+ "completion_tokens": 185,
+ "latency_s": 3.633,
+ "model": "qwen3.5-9b-24k",
+ "created": "2026-12-15T17:49:33+00:00"
+}

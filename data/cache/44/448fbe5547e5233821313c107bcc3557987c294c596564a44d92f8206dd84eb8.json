@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"cashew nuts chkn\",\n      \"quantity\": 1,\n      \"unit_price\": 64500,\n      \"amount\": 64500\n    },\n    {\n      \"description\": \"garlic pepper beef\",\n      \"quantity\": 1,\n      \"unit_price\": 79500,\n      \"amount\": 79500\n    },\n    {\n      \"description\": \"red curry beef\",\n      \"quantity\": 1,\n      \"unit_price\": 69500,\n      \"amount\": 69500\n    },\n    {\n      \"description\": \"phad thai\",\n      \"quantity\": 1,\n      \"unit_price\": 64500,\n      \"amount\": 64500\n    },\n    {\n      \"description\": \"steamed rice\",\n      \"quantity\": 4,\n      \"unit_price\": null,\n      \"amount\": 47600\n    }\n  ],\n  \"subtotal\": 325600,\n  \"discount_amount\": 0,\n  \"service_charge\": 17908,\n  \"tax_amount\": 34351,\n  \"total_amount\": 377859\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1666,
+ "completion_tokens": 336,
+ "latency_s": 12.196,
+ "model": "qwen3.5-9b-24k",
+ "created": "2026-12-15T17:36:55+00:00"
+}

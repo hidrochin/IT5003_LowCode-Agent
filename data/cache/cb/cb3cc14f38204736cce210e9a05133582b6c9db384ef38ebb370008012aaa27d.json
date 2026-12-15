@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"Propolis Cair 1\",\n      \"quantity\": null,\n      \"unit_price\": null,\n      \"amount\": 156000\n    }\n  ],\n  \"subtotal\": 156000,\n  \"discount_amount\": 0,\n  \"service_charge\": 0,\n  \"tax_amount\": null,\n  \"total_amount\": 156000\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1072,
+ "completion_tokens": 134,
+ "latency_s": 4.945,
+ "model": "qwen3.5-9b-24k",
+ "created": "2026-12-15T17:45:37+00:00"
+}

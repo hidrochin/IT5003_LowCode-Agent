@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"Kupon 3\",\n      \"quantity\": null,\n      \"unit_price\": null,\n      \"amount\": 28636\n    }\n  ],\n  \"subtotal\": 28636,\n  \"discount_amount\": 0,\n  \"service_charge\": 0,\n  \"tax_amount\": 2864,\n  \"total_amount\": 31500\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1666,
+ "completion_tokens": 134,
+ "latency_s": 3.078,
+ "model": "qwen3.5-9b-24k",
+ "created": "2026-12-15T17:48:50+00:00"
+}

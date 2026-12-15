@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"AMBUSH DBL CHS\",\n      \"quantity\": 4,\n      \"unit_price\": null,\n      \"amount\": 60000\n    },\n    {\n      \"description\": \"AMBUSH CHS BUR\",\n      \"quantity\": 10,\n      \"unit_price\": null,\n      \"amount\": 100000\n    }\n  ],\n  \"subtotal\": 160000,\n  \"discount_amount\": 0,\n  \"service_charge\": 0,\n  \"tax_amount\": 16000,\n  \"total_amount\": 176000\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1072,
+ "completion_tokens": 187,
+ "latency_s": 6.055,
+ "model": "qwen3.5-9b-24k",
+ "created": "2026-12-15T17:36:43+00:00"
+}

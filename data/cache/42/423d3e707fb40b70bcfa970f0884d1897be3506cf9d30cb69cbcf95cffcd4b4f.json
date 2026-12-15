@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"Ash Chick Sambil Matah\",\n      \"quantity\": 5,\n      \"unit_price\": null,\n      \"amount\": 75000\n    },\n    {\n      \"description\": \"Jamur Goreng\",\n      \"quantity\": 2,\n      \"unit_price\": null,\n      \"amount\": 10000\n    }\n  ],\n  \"subtotal\": 85000,\n  \"discount_amount\": 0,\n  \"service_charge\": 0,\n  \"tax_amount\": 8500,\n  \"total_amount\": 93500\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 786,
+ "completion_tokens": 181,
+ "latency_s": 3.69,
+ "model": "qwen3.5-9b-24k",
+ "created": "2026-12-15T17:48:54+00:00"
+}

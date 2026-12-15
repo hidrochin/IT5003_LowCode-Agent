@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"NASI GOR SFD TLR\",\n      \"quantity\": 1,\n      \"unit_price\": null,\n      \"amount\": 35000\n    },\n    {\n      \"description\": \"ES TEH TAWAR\",\n      \"quantity\": 1,\n      \"unit_price\": null,\n      \"amount\": 3000\n    }\n  ],\n  \"subtotal\": 38000,\n  \"discount_amount\": 0,\n  \"service_charge\": 0,\n  \"tax_amount\": null,\n  \"total_amount\": 38000\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1786,
+ "completion_tokens": 180,
+ "latency_s": 3.51,
+ "model": "qwen3.5-9b-24k",
+ "created": "2026-12-15T17:49:29+00:00"
+}

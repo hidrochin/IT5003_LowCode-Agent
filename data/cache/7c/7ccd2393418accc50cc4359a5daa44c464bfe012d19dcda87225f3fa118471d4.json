@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": \"Auntie Anne's\",\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"CINNAMON SUGAR\",\n      \"quantity\": 1,\n      \"unit_price\": 17000,\n      \"amount\": 17000\n    }\n  ],\n  \"subtotal\": 17000,\n  \"discount_amount\": 0,\n  \"service_charge\": 0,\n  \"tax_amount\": null,\n  \"total_amount\": 17000\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1072,
+ "completion_tokens": 144,
+ "latency_s": 2.812,
+ "model": "qwen3.5-9b-24k",
+ "created": "2026-12-15T17:47:08+00:00"
+}

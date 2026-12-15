@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"[REG] BLACK SAKURA\",\n      \"quantity\": 1,\n      \"unit_price\": 45455,\n      \"amount\": 45455\n    },\n    {\n      \"description\": \"COOKIE DOH SAUCES\",\n      \"quantity\": 1,\n      \"unit_price\": null,\n      \"amount\": 0\n    },\n    {\n      \"description\": \"NATA DE COCO\",\n      \"quantity\": 1,\n      \"unit_price\": null,\n      \"amount\": 0\n    }\n  ],\n  \"subtotal\": 45455,\n  \"discount_amount\": 0,\n  \"service_charge\": 0,\n  \"tax_amount\": 4545,\n  \"total_amount\": 50000\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1666,
+ "completion_tokens": 225,
+ "latency_s": 4.275,
+ "model": "qwen3.5-9b-24k",
+ "created": "2026-12-15T17:50:07+00:00"
+}

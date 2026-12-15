@@ -27,6 +27,49 @@ the workflow.
 6 Report/slides — 8–15 Jan.
 **Minimum deliverable:** Phases 1–4 + report, even if the Dify workflow isn't reached.
 
+## Current status (handoff, 16 Dec 2026)
+
+**Done (committed):**
+- Core modules: validator, LLM client + cache, prompts v1, agent loop, metrics, and the
+  evaluation CLI. 270+ tests pass.
+- CORD subset: 30 records, built and checked.
+- VN tooling, ready for data: `scripts/vn_dataset.py` and [docs/vn_labeling.md](docs/vn_labeling.md).
+- Dify 1.21.0 runs at http://localhost (from `~/Desktop/dify/docker`) and the user has an admin
+  account. The stub API container `invoice-agent` is reachable through Dify's SSRF proxy.
+
+**First benchmark:** CORD × 3 runs, qwen3.5-9b-24k, prompt v1, at
+`results/20261216-004450_qwen3.5-9b-24k/` (gitignored; rerun with
+`uv run python -m eval.evaluate --subset cord`, which takes seconds from the cache).
+- **The loop never triggered.** All 90 first passes broke none of the 5 rules.
+- Field accuracy 94.0% (1041/1107) for both arms, total_amount 100%, regression 0.
+- All 3 runs are identical (temperature 0).
+- The remaining errors are rule-invisible:
+  - descriptions 84%: the model "corrects" misspellings on the receipt;
+  - line-item count 87%: it adds extra zero-price modifier lines, e.g. "-ABURA UDON".
+- **Consequence:** CORD can only show "no harm". Any gain has to come from the VN subset.
+  Discuss with the team lead how to frame this. Options:
+  - pick harder VN invoices (handwritten, poor photos, long);
+  - add a controlled planted-error experiment as a secondary result. The agent already did a
+    6-receipt version (12/12 repaired, nothing else changed); its script is not in the repo.
+  - a weaker model setting.
+  - Don't tune prompts on the eval set. A "skip zero-price modifier lines" prompt rule was
+    proposed and deliberately not applied; decide before freezing prompt v1.
+
+**Waiting on the user:**
+1. **25 VN invoices from the internet.** Workflow: put them in `data/local/inbox/` →
+   `vn_dataset.py import` → `prelabel` → hand-correct → `merge` (see docs/vn_labeling.md).
+   **The repo is PUBLIC.** All VN data stays under the gitignored `data/local/`: images, labels,
+   vn ground truth, and the vn response cache. Never commit it.
+2. **Dify spike:** the user runs Test A (HTTP Request multipart) and Test B (Custom Tool + file
+   URL) from [docs/dify_spike.md](docs/dify_spike.md). Then read `docker logs invoice-agent` and
+   pick the integration path.
+
+**Next for Claude:**
+- After the spike, build the real `src/api.py`: `/extract` (upload + URL) calling `self_correct`,
+  and `/records` as a CSV/SQLite sink.
+- Then the Dify workflow, then the Gemini run once a key exists (only public data goes to the
+  cloud).
+
 ## Core principles
 
 - **Scope discipline.** One model for results (Gemini Flash free tier), one correction loop, one
@@ -73,10 +116,16 @@ the workflow.
 docker-compose.yml      # FastAPI service on Dify's Docker network
 data/
   images/               # frozen invoice images (55)
-  ground_truth.json     # labels; each record has `subset` (vn|cord) and `labeled_fields`
-  cache/                # SHA-256 response cache keyed on (image, prompt, model, run_id)
+  ground_truth.json     # CORD labels (tracked); vn labels are in local/ground_truth_vn.json.
+                        #   eval/dataset.py load_ground_truth() combines both
+  cache/                # SHA-256 response cache keyed on (image, prompt, model, run_id) — CORD only
+  local/                # GITIGNORED, VN only (repo is public): images/, vn_labels/,
+                        #   ground_truth_vn.json, cache/
+  raw/                  # gitignored: CORD parquet, vn_inbox/, import map, pre-label cache
+docs/                   # vn_labeling.md (labeling guide), dify_spike.md (Dify test steps)
 scripts/
   build_dataset.py      # CORD-v2 → unified schema mapping + integrity check
+  vn_dataset.py         # VN: import → prelabel (local model only) → status → merge
 src/
   schema.py             # InvoiceData (model-facing), ExtractionResponse (with metadata)
   prompts.py            # extraction + revision prompts — they are the product; keep diffable
@@ -106,7 +155,13 @@ Validator rules (with a tolerance; a rule whose inputs are absent is **skipped, 
 
 Loop: extract → validate → if 0 errors, exit → else revise **only the flagged fields** (image +
 error list), max 2 revisions → accept a revision only if violation count **strictly decreases**;
-return the best record seen.
+return the best record seen. Implementation details (`src/agent.py`):
+- `self_correct`'s first call is identical to `single_pass`'s, so the A/B arms share it via the cache.
+- `merge_flagged` enforces the targeting in code: unflagged fields are never taken from a revision;
+  a flagged `line_items` with the same item count copies only numbers (descriptions are kept).
+- A revision that nulls a previously-set flagged field is rejected (rules skip missing inputs, so
+  nulling would otherwise "fix" a violation).
+- The loop stops after a rejected revision: at temperature 0 the same prompt returns the same answer.
 `confidence_score = max(0, 1 − 0.25 × remaining_violations)`, minus 0.25 if a mandatory field is
 missing. It's a validation signal, not a calibrated probability. Dify routes on
 `is_valid and confidence_score >= 0.8`.
@@ -116,6 +171,8 @@ missing. It's a validation signal, not a calibrated probability. Dify routes on
 - **Dataset (frozen, 55):** 25 Vietnamese (primary; manually labeled, all fields) + 30 CORD-v2
   (Indonesian receipts, CC BY 4.0; 15 easy + 15 hard). **CORD has no vendor, invoice number, or
   date labels** — those are unlabeled there and **excluded from scoring**, not counted wrong.
+  On `vn`, a null scalar label means "not printed" and is scored as **must be null** (an
+  invented invoice number is wrong). A null line-item field is unlabeled on both subsets.
 - **Normalized matching:** money — strip separators/currency, compare numerically
   (`1.250.000 VND` == `1250000`); date — ISO; text — trim, collapse whitespace, case-insensitive,
   keep diacritics; quantity — exact. A difference that normalizes equal is **correct**.
@@ -154,3 +211,5 @@ tectonic "Fast-Track Internship Project Plan.tex"   # rebuild the plan PDF
 - Prompts live in `src/prompts.py` and are version-controlled.
 - Everything measurable is reproducible by one command; commit the harness, not just results.
 - Never commit `.env` or API keys. Don't send company/real invoices to the cloud without sign-off.
+- The GitHub repo is public: never commit VN invoice data or model output about it (`data/local/`).
+- Commit only when the user asks.

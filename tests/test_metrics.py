@@ -5,6 +5,7 @@ import pytest
 from eval.metrics import (
     COUNT_KEY,
     MeanStd,
+    PairedChange,
     Ratio,
     by_subset,
     cost_summary,
@@ -12,12 +13,14 @@ from eval.metrics import (
     expected_keys,
     field_accuracy,
     field_group,
+    flagged_keys,
     invalid_rate,
     line_item_count_accuracy,
     mean_std,
     paired_change,
     paired_change_by_field,
     per_field_accuracy,
+    restrict,
     score_record,
 )
 from src.schema import (
@@ -311,11 +314,52 @@ def _response(rules: list[str]) -> ExtractionResponse:
 def test_invalid_rate():
     responses = [_response([]), _response(["grand_total"]), _response(["date_format"]),
                  _response(["line_item_math", "subtotal_sum"]), None]
-    assert invalid_rate(responses) == Ratio(4, 5)
+    assert invalid_rate(responses) == Ratio(4, 5)  # the failure counts as invalid
     math_rules = ["line_item_math", "subtotal_sum", "grand_total"]
-    assert invalid_rate(responses, math_rules) == Ratio(3, 5)
-    assert invalid_rate(responses, ["date_format"]) == Ratio(2, 5)
+    # with a rule filter the failure stays in the denominator but is not invalid
+    assert invalid_rate(responses, math_rules) == Ratio(2, 5)
+    assert invalid_rate(responses, ["date_format"]) == Ratio(1, 5)
+    assert invalid_rate([None], ["date_format"]) == Ratio(0, 1)
+    assert invalid_rate([None]) == Ratio(1, 1)
     assert invalid_rate([]).rate is None
+
+
+def _violation(*paths: str) -> RuleViolation:
+    return RuleViolation(rule="grand_total", fields=list(paths), message="")
+
+
+def test_flagged_keys_maps_paths_to_score_keys():
+    keys = expected_keys(vn_gt())
+    assert flagged_keys([_violation("total_amount", "tax_amount")], keys) == {
+        "total_amount", "tax_amount",
+    }
+    assert flagged_keys([_violation("line_items[1].amount")], keys) == {"line_items[1].amount"}
+    whole = flagged_keys([_violation("subtotal", "line_items")], keys)
+    assert whole == {"subtotal", COUNT_KEY} | {k for k in keys if k.startswith("line_items[")}
+    assert flagged_keys([], keys) == set()
+
+
+def test_flagged_keys_drops_unlabeled_and_rejects_unknown_paths():
+    keys = expected_keys(cord_gt())  # no vendor/number/date/discount/service labels
+    flagged = flagged_keys([_violation("invoice_date", "discount_amount", "total_amount")], keys)
+    assert flagged == {"total_amount"}
+    assert flagged_keys([_violation("line_items[9].amount")], keys) == set()  # no such item
+    with pytest.raises(ValueError, match="bogus"):
+        flagged_keys([_violation("bogus")], keys)
+    with pytest.raises(ValueError):
+        flagged_keys([_violation("line_items[0].colour")], keys)
+
+
+def test_restrict_then_paired_change():
+    base = {"total_amount": False, "subtotal": True, "vendor_name": True}
+    corr = {"total_amount": True, "subtotal": False, "vendor_name": True}
+    flagged = {"total_amount", "subtotal"}
+    assert restrict(base, flagged) == {"total_amount": False, "subtotal": True}
+    on_flagged = paired_change([restrict(base, flagged)], [restrict(corr, flagged)])
+    assert on_flagged == PairedChange(correction=Ratio(1, 1), regression=Ratio(1, 1))
+    unflagged = set(base) - flagged
+    off = paired_change([restrict(base, unflagged)], [restrict(corr, unflagged)])
+    assert off.regression == Ratio(0, 1)
 
 
 def test_cost_summary():

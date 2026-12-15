@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"[LG] BLACK SAKURA\",\n      \"quantity\": 1,\n      \"unit_price\": null,\n      \"amount\": 59091\n    },\n    {\n      \"description\": \"LONGAN\",\n      \"quantity\": 1,\n      \"unit_price\": null,\n      \"amount\": 0\n    },\n    {\n      \"description\": \"ROASTED ALMOND\",\n      \"quantity\": 1,\n      \"unit_price\": null,\n      \"amount\": 0\n    },\n    {\n      \"description\": \"MANGGO\",\n      \"quantity\": 1,\n      \"unit_price\": null,\n      \"amount\": 0\n    },\n    {\n      \"description\": \"MINERAL WATER (bundling) 5k\",\n      \"quantity\": 1,\n      \"unit_price\": null,\n      \"amount\": 4545\n    }\n  ],\n  \"subtotal\": 63636,\n  \"discount_amount\": 0,\n  \"service_charge\": 0,\n  \"tax_amount\": 6364,\n  \"total_amount\": 70000\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1666,
+ "completion_tokens": 305,
+ "latency_s": 5.4,
+ "model": "qwen3.5-9b-24k",
+ "created": "2026-12-15T17:50:23+00:00"
+}
