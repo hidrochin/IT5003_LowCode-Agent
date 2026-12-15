@@ -1,0 +1,332 @@
+% Fast-Track Internship Project Plan
+% Build:  tectonic "Fast-Track Internship Project Plan.tex"
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{fontspec}
+% TeX Gyre Heros ships with TeX distributions and covers Vietnamese diacritics
+\setmainfont{texgyreheros}[
+  Extension=.otf, UprightFont=*-regular, BoldFont=*-bold,
+  ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\usepackage[table]{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{amsmath}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{ragged2e}
+\usepackage{enumitem}
+\usepackage{parskip}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{framed}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+
+% ---- colors ----
+\definecolor{accent}{HTML}{1F4E79}
+\definecolor{inkgray}{HTML}{5B6572}
+\definecolor{rowlt}{HTML}{EEF2F7}
+\hypersetup{colorlinks=true,urlcolor=accent,linkcolor=accent,citecolor=accent}
+
+% ---- headings ----
+\titleformat{\section}{\bfseries\large\color{accent}}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\bfseries\normalsize\color{black}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+
+% ---- header / footer ----
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[L]{\footnotesize\color{inkgray}Self-Correcting AI Agent on Dify for Business Operations Automation}
+\fancyfoot[R]{\footnotesize\color{inkgray}\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{rowlt}\leaders\hrule height \footrulewidth\hfill}}
+
+% ---- table helpers ----
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.25}
+\newcolumntype{L}{>{\RaggedRight\arraybackslash}X}
+\newcommand{\hdr}[1]{\textcolor{white}{\textbf{#1}}}
+\newcommand{\headrow}{\rowcolor{accent}}
+% let long identifiers like invoice_number wrap at underscores
+\renewcommand{\_}{\textunderscore\allowbreak}
+
+% tighter lists
+\setlist[itemize]{leftmargin=1.4em,itemsep=2pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em,itemsep=2pt,topsep=3pt}
+
+\begin{document}
+
+% ============================ COVER ============================
+\begin{titlepage}
+\thispagestyle{empty}
+\vspace*{\fill}
+\begin{center}
+{\color{accent}\rule{0.65\textwidth}{0.8pt}}\\[1.4em]
+{\bfseries\color{accent}\huge Self-Correcting AI Agent on Dify\\[0.4em]
+for Business Operations Automation}\\[1.4em]
+{\color{accent}\rule{0.65\textwidth}{0.8pt}}\\[1.2em]
+{\large\color{inkgray} Fast-Track Internship Project Plan (Dependency-Driven)}
+\end{center}
+\vspace*{\fill}
+\end{titlepage}
+
+% ============================ PART I ============================
+\section{Executive Overview}
+
+\subsection{Project Positioning and Core Objectives}
+\textbf{Proposed Title:} \emph{Research and Development of a Self-Correcting AI Agent on the Dify Low-Code Platform for Business Document Processing Automation.}
+
+This project is structured around two complementary objectives:
+\begin{itemize}
+\item \textbf{Operational Application:} Build an end-to-end automated workflow on Dify that ingests invoice images or PDFs, extracts structured financial records with deterministic verification, and routes records automatically---exporting validated entries to external systems (e.g., Google Sheets or ERP webhooks) while flagging high-risk records for human review.
+\item \textbf{Empirical Evaluation:} Quantitatively benchmark a \textbf{Rule-Guided Self-Correction} mechanism against a traditional \textbf{Single-Pass} extraction baseline across accuracy, regression rate, invalid-output rate, token cost, and processing latency.
+\end{itemize}
+
+\textbf{Relation to the assigned topic} (\emph{Xây dựng hệ thống Low-code AI Agent Platform hỗ trợ tự động hóa vận hành doanh nghiệp}): the low-code platform is Dify, reused rather than rebuilt; the contribution is the self-correcting agent and the operational workflow built on it. The revised title and the rule-guided method (Section~\ref{sec:rq}) differ from the earlier approved draft and require team-lead sign-off.
+
+\subsection{Research Question and Hypothesis}
+\label{sec:rq}
+\textbf{Research question.} When does deterministic, rule-guided correction improve the reliability of multimodal invoice extraction over a single pass, and at what additional cost in model calls, tokens, and latency?
+
+\textbf{Hypothesis.} Rule-guided correction reduces math/format-invalid outputs and improves accuracy on arithmetic-linked fields (line items, subtotal, total), at a bounded cost increase confined to records that fail validation.
+
+\textbf{Expected limitation (stated up front).} Errors that violate no rule---a misread invoice number, a wrong but well-formed date, a wrong vendor name---are never flagged and therefore never corrected. Little or no gain is expected on those fields; this is a finding to report, not a failure. Passing validation means \emph{consistent}, not \emph{correct}, and a revision can restore arithmetic consistency by overwriting a correct field, so regression is measured rather than assumed to be zero.
+
+\textbf{Stance on outcomes.} A well-measured negative or conditional result is a valid outcome.
+
+\subsection{High-Level System Architecture}
+The system decouples the \textbf{Low-Code Orchestration Layer (Dify)} from the \textbf{Generative-AI Core Engine (Python FastAPI)}. A single codebase powers both batch scientific evaluation (CLI) and live workflow execution inside Dify.
+
+\begin{framed}
+{\footnotesize\begin{verbatim}
++----------------------- LOW-CODE LAYER (DIFY DOCKER) ----------------------+
+|  [Start: Upload Invoice Image / PDF]                                      |
+|         |                                                                 |
+|         v                                                                 |
+|  [Custom Tool: Self-Correcting Extractor] ---(HTTP POST /extract)---+     |
+|         |                                                           |     |
+|         v                                                           |     |
+|  [IF / ELSE Node] (is_valid == true AND confidence_score >= 0.8)    |     |
+|    +-- VALID   --> [Push Record to Records Sink / ERP Webhook]      |     |
+|    +-- INVALID --> [Raise Alert + Error Log for Human Review]       |     |
++---------------------------------------------------------------------+     |
+                                                                            |
++----------------- GENAI CORE ENGINE (PYTHON FASTAPI) <---------------------+
+|  1. Extract   : Multimodal LLM extracts into a strict JSON Schema         |
+|  2. Validate  : Python deterministic math & format rules (0 tokens)       |
+|  3. EarlyExit : 0 errors -> terminate immediately (prevents regression)   |
+|  4. Correct   : Targeted LLM revision on flagged fields only              |
+|  5. Guardrail : Accept a revision only if violations strictly decrease    |
++---------------------------------------------------------------------------+
+         |                                           |
+   (Optional: dev & debugging)                (Eval & Live Demo)
+   Ollama local vision model                  Gemini Flash (free tier)
+\end{verbatim}}
+\end{framed}
+
+\subsection{Four Fast-Track Optimization Principles}
+\begin{itemize}
+\item \textbf{Single Shared Codebase:} No code duplication between evaluation scripts and platform integration; all core logic resides in \texttt{src/}, exposed to Dify via a thin FastAPI wrapper.
+\item \textbf{Data Independence:} Eliminates reliance on proprietary company documents by combining standardized open-source receipt/invoice benchmarks with curated public Vietnamese invoices into a frozen Golden Dataset.
+\item \textbf{Deterministic Gatekeeping:} Instead of relying on ungrounded LLM self-reflection, Python arithmetic and schema rules act as a zero-token gatekeeper that triggers LLM revision only when concrete violations are detected.
+\item \textbf{Response Caching:} All LLM responses are cached locally by SHA-256 hash of \texttt{(image, prompt, model, run\_id)} so repeated evaluation runs incur zero redundant API calls, while distinct \texttt{run\_id}s still allow run-to-run variance to be measured.
+\end{itemize}
+
+% ============================ SCHEDULE ============================
+\section{Schedule, Minimum Deliverable, and Contingency}
+
+Phases are ordered by dependency, but each has a target date so slippage is visible early. Today is 15 December 2026; the deadline is \textbf{15 January 2027}, and 21 December -- 1 January is holiday-reduced.
+
+\begin{tabularx}{\textwidth}{@{}p{6.2cm} p{3.2cm} L@{}}
+\headrow \hdr{Phase} & \hdr{Target} & \hdr{Exit check} \\
+\midrule
+1 Setup + Dify file round-trip spike & 15--17 Dec & Both model endpoints return JSON; one file reaches FastAPI from Dify \\
+2 Golden dataset frozen & 18--22 Dec & 55 pairs pass integrity check \\
+3 Engine, loop, unit tests & 23--30 Dec & Tests pass; loop runs on 5 samples \\
+4 Evaluation & 31 Dec -- 5 Jan & One command reproduces all tables \\
+5 Dify workflow & 5--8 Jan & Both branches run end-to-end; demo recorded \\
+6 Report, slides, polish & 8--15 Jan & Submission \\
+\bottomrule
+\end{tabularx}
+
+\textbf{Minimum deliverable (the floor):} Phases 1--4 plus the report---a reproducible single-pass vs rule-guided comparison on the frozen dataset, with accuracy, regression, and cost results---even if the Dify workflow is not reached.
+
+\textbf{Drop order if time runs short:} optional extensions $\rightarrow$ external records export (keep an in-workflow summary) $\rightarrow$ Dify workflow (keep the FastAPI endpoint) $\rightarrow$ multiple runs (report single-run, stated as a limitation) $\rightarrow$ the CORD subset.
+
+% ============================ PART II ============================
+\section{Detailed Execution Plan (Dependency-Driven)}
+
+The execution roadmap is organized into six sequential phases ordered by technical dependency rather than fixed calendar dates, enabling rapid continuous execution.
+
+\subsection{Phase 1: Infrastructure Setup and Connectivity Verification}
+\textbf{Objective:} Establish a working local Dify environment, dual local/cloud LLM endpoints, and the base Python project structure.
+
+\begin{enumerate}
+\item Deploy the latest self-hosted Dify stack locally via Docker Compose.
+\item Provision a Google AI Studio API key for the current free-tier \textbf{Gemini Flash} model (verify the model id in the Gemini docs at setup; do not pin from memory) to run formal benchmarks and live demonstrations.
+\item \emph{Optional:} use an already-installed local vision model in \textbf{Ollama} for offline prompt prototyping if free-tier rate limits become a bottleneck. Prompts tuned locally must be re-checked on Gemini.
+\item Initialize the Python workspace using the OpenAI-compatible SDK so switching between Ollama and Gemini requires changing only environment variables in \texttt{.env}.
+\item \textbf{Dify file round-trip spike} (pulled forward from Phase 5 because it is the main integration risk): confirm that a file uploaded at the Dify Start node reaches a stub FastAPI endpoint. Dify passes files as URLs on its own file server, and its SSRF proxy blocks internal hosts by default, so this needs the shared Docker network and proxy configuration. Fallback: the workflow \textbf{HTTP Request} node with a multipart file body.
+\end{enumerate}
+
+\textbf{Definition of Done:} Dify web UI is accessible locally; a test script sends a sample invoice image to Gemini (and Ollama, if used) and gets valid structured JSON; one uploaded file reaches the stub endpoint from a Dify workflow.
+
+\subsection{Phase 2: Golden Dataset Construction and Freezing}
+\textbf{Objective:} Assemble and freeze a clean, reproducible evaluation dataset of \textbf{55 labeled invoices} without waiting for internal company data.
+
+\begin{enumerate}
+\item \textbf{25 Vietnamese Invoice Samples (primary subset):} Curate 25 public Vietnamese retail receipts and VAT invoices (e.g., MC-OCR images or public e-invoice samples; check each source's license) and manually author their JSON ground truth covering all schema fields, including Vietnamese diacritics, thousand-separator formatting (\texttt{1.250.000 VND}), and \texttt{DD/MM/YYYY} dates.
+\item \textbf{30 International Benchmark Samples (\texttt{CORD-v2}, secondary subset):} Select 15 clean layouts (easy tier) and 15 multi-item, low-contrast, or tax/discount/service-heavy receipts (hard tier) from HuggingFace (\texttt{naver-clova-ix/cord-v2}, CC BY 4.0), and map their annotations into the unified schema. CORD contains Indonesian shop and restaurant receipts, and its published labels omit store information, so \textbf{vendor, invoice number, and date are unlabeled} for this subset; these fields are recorded as unlabeled and excluded from scoring there, not counted as errors.
+\item \textbf{Dataset Freeze:} Store all images in \texttt{data/images/} and consolidated labels in \texttt{data/ground\_truth.json}, each record tagged with its \texttt{subset} (\texttt{vn} or \texttt{cord}) and its list of labeled fields. Run an automated integrity check to confirm zero missing images or malformed annotations.
+\end{enumerate}
+
+\textbf{Definition of Done:} All 55 \texttt{(image, ground\_truth)} pairs pass automated schema validation and remain frozen throughout experimentation.
+
+\subsection{Phase 3: GenAI Core Engine and Self-Correction Loop}
+\textbf{Objective:} Implement the single-pass baseline extractor and the rule-guided self-correcting agent with anti-regression guardrails.
+
+\textbf{Repository Structure:}
+\begin{framed}
+{\footnotesize\begin{verbatim}
+lowcode_agent/
+|-- .env                    # MODEL_NAME, BASE_URL, API_KEY (never committed)
+|-- docker-compose.yml      # Shared Docker network for Dify and FastAPI
+|-- data/
+|   |-- images/             # 55 frozen invoice images
+|   |-- ground_truth.json   # Normalized ground-truth annotations
+|   +-- cache/              # SHA-256 response cache to save API quota
+|-- scripts/
+|   +-- build_dataset.py    # CORD mapping + integrity check
+|-- src/
+|   |-- schema.py           # Pydantic models (InvoiceData, ExtractionResponse)
+|   |-- prompts.py          # Extraction and revision prompts (versioned)
+|   |-- llm.py              # OpenAI-compatible client, image/PDF input, cache
+|   |-- validator.py        # Deterministic math and format validation rules
+|   |-- agent.py            # Single-pass and Self-Correction loop logic
+|   +-- api.py              # FastAPI service endpoint for Dify Custom Tool
+|-- eval/
+|   |-- normalize.py        # Per-field normalization rules
+|   |-- metrics.py          # Accuracy, correction-success, regression, cost
+|   +-- evaluate.py         # Automated A/B benchmark and metric reporter
++-- tests/                  # Unit tests (validator, agent loop, normalization)
+\end{verbatim}}
+\end{framed}
+
+\textbf{Implementation Steps:}
+\begin{enumerate}
+\item \textbf{Schema Definition (\texttt{src/schema.py}):} Define structured output fields (\texttt{vendor\_name}, \texttt{invoice\_number}, \texttt{invoice\_date}, \texttt{line\_items}, \texttt{subtotal}, \texttt{discount\_amount}, \texttt{service\_charge}, \texttt{tax\_amount}, \texttt{total\_amount}). Operational metadata (\texttt{is\_valid}, \texttt{confidence\_score}, \texttt{iterations\_used}, \texttt{validation\_errors}, \texttt{correction\_log}) lives in a separate response model and is \textbf{computed in code}; the schema sent to the model contains only invoice fields. \texttt{discount\_amount} and \texttt{service\_charge} are optional (default 0); without them, correctly extracted receipts with discounts or service charges would fail the grand-total rule and trigger harmful ``corrections''.
+\item \textbf{Deterministic Validator (\texttt{src/validator.py}):} Implement five zero-token Python checks:
+\begin{itemize}
+\item Presence of mandatory fields and positive \texttt{total\_amount}.
+\item Strict ISO date compliance (\texttt{YYYY-MM-DD}).
+\item Line-item arithmetic: $|\text{quantity} \times \text{unit\_price} - \text{amount}| \le \text{tolerance}$.
+\item Subtotal consistency: $|\sum \text{line\_items.amount} - \text{subtotal}| \le \text{tolerance}$.
+\item Grand-total consistency: $|\text{subtotal} - \text{discount\_amount} + \text{service\_charge} + \text{tax\_amount} - \text{total\_amount}| \le \text{tolerance}$.
+\end{itemize}
+Rules whose inputs are absent (e.g., no line items printed) are skipped rather than failed.
+\item \textbf{Self-Correction Loop and Caching (\texttt{src/agent.py}):}
+\begin{itemize}
+\item Persist raw model responses in \texttt{data/cache/} keyed by SHA-256 hash. PDF inputs are rasterized to page images (PyMuPDF) before the model call.
+\item \textbf{Early Exit:} If the initial extraction passes \texttt{validator.py} with zero errors, terminate immediately (no extra API calls). The record is \emph{consistent}, which is not the same as correct.
+\item \textbf{Targeted Revision:} When errors exist, re-prompt the multimodal model with the image and explicit error diagnostics, instructing it to revise only the implicated fields (capped at 2 correction iterations).
+\item \textbf{Anti-Regression Guardrail:} Compare validation error counts before and after revision; accept the revised record only if total violations strictly decrease. The final output is the best record seen.
+\item \textbf{Confidence Score:} $\texttt{confidence\_score} = \max(0,\ 1 - 0.25 \times \text{remaining\_violations})$, minus 0.25 if any mandatory field is missing. It equals 1.0 on early exit and is a validation-derived signal, not a calibrated probability.
+\end{itemize}
+\end{enumerate}
+
+\textbf{Definition of Done:} Unit tests pass across simulated edge cases (line-item math mismatch, malformed dates, and regression rollback when revision introduces new errors).
+
+\subsection{Phase 4: Empirical Evaluation and Comparative Analysis}
+\textbf{Objective:} Execute a reproducible A/B benchmark across all 55 invoices to generate quantitative evidence for the thesis report.
+
+\begin{enumerate}
+\item \textbf{Normalized Matching Harness (\texttt{eval/evaluate.py}):} Implement field-type normalization rules: numeric parsing after stripping currency symbols and thousand separators for monetary fields; ISO conversion for dates; whitespace-collapsed case-insensitive matching preserving diacritics for text fields.
+\item \textbf{Line-Item Scoring:} Predicted and ground-truth items are aligned by order; each aligned item's fields are scored individually, and a count mismatch is reported as a separate line-item-count error.
+\item \textbf{Scoring Scope:} A field is scored only where it is labeled (CORD has no vendor, invoice number, or date). All metrics are reported \textbf{per subset} (\texttt{vn}, \texttt{cord}) as well as pooled; critical-field accuracy is reported on the Vietnamese subset, where all three critical fields are labeled.
+\item \textbf{A/B Benchmark Execution:} Run both \textbf{Single-Pass Baseline} and \textbf{Self-Correcting Agent} on the frozen 55-invoice dataset using the pinned Gemini Flash model at \texttt{temperature = 0.0}, over \textbf{3 runs} (distinct \texttt{run\_id}s), reporting the mean and noting the variance.
+\item \textbf{Core Metrics Reporting:} Record and compare six metrics:
+\begin{itemize}
+\item \emph{Overall Field Accuracy:} Share of all fields matching ground truth after normalization.
+\item \emph{Critical-Field Accuracy:} Accuracy restricted to \texttt{invoice\_number}, \texttt{invoice\_date}, and \texttt{total\_amount}.
+\item \emph{Correction-Success Rate:} Share of baseline-incorrect fields successfully repaired by the correction loop.
+\item \emph{Regression Rate:} Share of baseline-correct fields degraded by the correction loop.
+\item \emph{Math/Format Invalid Rate:} Share of final outputs still violating deterministic rules.
+\item \emph{Cost and Latency:} Mean model calls, token consumption, and end-to-end latency per invoice.
+\end{itemize}
+\item \textbf{Qualitative Case Studies:} Extract 3--4 representative examples (successful arithmetic repair, unrecoverable blurry image routed to human review, a case protected by the anti-regression guardrail, and a rule-consistent error the loop could not detect) for error analysis in the report.
+\item \emph{Optional ablation (if ahead of schedule):} a third arm that adds an LLM self-reflection step to the rule-guided loop, to test whether model critique catches the rule-consistent errors that validation misses, and at what cost.
+\end{enumerate}
+
+\textbf{Definition of Done:} Complete comparison tables are generated and reproducible via a single CLI command.
+
+\subsection{Phase 5: End-to-End Dify Workflow Integration}
+\textbf{Objective:} Integrate the validated extraction engine into a visual, operational automation workflow inside Dify.
+
+\begin{enumerate}
+\item \textbf{API Wrapper (\texttt{src/api.py}):} Expose the agent via a FastAPI \texttt{POST /extract} endpoint accepting uploaded files or internal Dify file URLs, deployed on the same Docker network as Dify, plus a \texttt{POST /records} endpoint that appends validated records to a local CSV/SQLite store (the simulated ERP sink).
+\item \textbf{Custom Tool Registration:} Import the FastAPI OpenAPI specification (\texttt{/openapi.json}) into Dify under \textbf{Tools $\rightarrow$ Custom}, reusing the file-passing approach proven in the Phase 1 spike (or the HTTP Request node fallback).
+\item \textbf{Four-Node Workflow Assembly:}
+\begin{itemize}
+\item \emph{Node 1 (Start):} Accept an invoice image or PDF file input.
+\item \emph{Node 2 (Custom Tool):} Invoke the \texttt{Self-Correcting Extractor} tool.
+\item \emph{Node 3 (IF/ELSE Branch):} Evaluate \texttt{is\_valid == true} and \texttt{confidence\_score >= 0.8}.
+\item \emph{Node 4 (Automated Action vs. Escalation):} Validated records are posted to the \texttt{/records} sink simulating ERP ingestion and render a clean summary table; low-confidence records display an actionable warning banner listing \texttt{validation\_errors} for accounting review. (Google Sheets export is optional; it needs a service account.)
+\end{itemize}
+\item \textbf{End-to-End Verification and Backup Recording:} Test both workflow branches interactively in Dify and record a high-resolution demo video as a safeguard against network instability during the defense.
+\end{enumerate}
+
+\textbf{Definition of Done:} Both automated ingestion and human-escalation branches execute reliably end-to-end inside the Dify web interface.
+
+\subsection{Phase 6: Code Packaging, Thesis Report, and Defense Slides}
+\textbf{Objective:} Finalize all academic and engineering deliverables for submission and defense.
+
+\begin{enumerate}
+\item \textbf{Repository Polish:} Clean up code, verify no API keys are committed, and write a comprehensive \texttt{README.md} covering architecture, Docker setup, Dify import instructions, and one-command evaluation reproduction.
+\item \textbf{Thesis Report:} Structure the report into six chapters: (1) Problem Statement and Business Motivation; (2) Background on Low-Code AI Platforms and Self-Correction; (3) System Architecture and Rule-Guided Agent Design; (4) Experimental Setup and Quantitative Evaluation; (5) Dify Workflow Implementation; (6) Limitations and Future Work.
+\item \textbf{Presentation Deck:} Prepare concise slides highlighting the system architecture, A/B benchmark charts, cost-accuracy trade-offs, and live/recorded Dify workflow demonstration.
+\end{enumerate}
+
+% ============================ PART III ============================
+\section{Scope Control and Resource Optimization Matrix}
+
+\begin{tabularx}{\textwidth}{@{}p{3.4cm} L L@{}}
+\headrow \hdr{Dimension} & \hdr{Fast-Track Decision (Adopted)} & \hdr{Excluded to Prevent Bottlenecks} \\
+\midrule
+Low-Code Platform & Leverage Dify out-of-the-box via Custom Tool (OpenAPI) & Modifying Dify core source code or building complex daemon plugins \\
+Foundation Models & Use existing multimodal models via OpenAI-compatible API & Model fine-tuning or self-hosting heavy GPU infrastructure \\
+Evaluation Data & Frozen open benchmark (CORD) + curated public Vietnamese receipts & Waiting for proprietary company invoices or large-scale manual annotation \\
+Correction Loop & Max 2 iterations, triggered strictly by deterministic rule violations & Unbounded reflection loops or blind re-prompting of valid fields \\
+Stretch Features & Deferred strictly until Phase 6 completion & Multi-document types, RBAC, or multi-model benchmarks on critical path \\
+\bottomrule
+\end{tabularx}
+
+% ============================ RISKS ============================
+\section{Risks and Mitigation}
+
+{\small
+\begin{tabularx}{\textwidth}{@{}L c L@{}}
+\headrow \hdr{Risk} & \hdr{Impact} & \hdr{Mitigation} \\
+\midrule
+Correction does not beat baseline, or costs too much & High & Early exit bounds cost; negative result is reported honestly \\
+Revision overwrites a correct field to satisfy arithmetic & High & Guardrail; regression rate measured explicitly; case study \\
+Dify file passing / SSRF proxy blocks the tool call & Medium & Spike in Phase 1; HTTP Request node fallback \\
+Gemini free-tier rate limits or model deprecation & Medium & Response cache; model id verified at setup; optional local model \\
+Vietnamese samples hard to source with clean licenses & Medium & Start in Phase 2 day 1; mix receipts and public e-invoice samples \\
+Holiday weeks reduce capacity & Medium & Phase 3 sized for reduced hours; drop order defined \\
+\bottomrule
+\end{tabularx}
+}
+
+% ============================ OPEN ITEMS ============================
+\section{Open Items to Confirm with the Team Lead}
+
+\begin{itemize}
+\item \textbf{Title and method change:} the revised title and the switch from LLM self-reflection to rule-guided correction.
+\item \textbf{Dataset composition:} 25 Vietnamese + 30 CORD receipts, with Vietnamese as the primary subset.
+\item \textbf{Acceptance threshold:} what improvement counts as success, agreed once baseline numbers exist.
+\item \textbf{Data privacy:} only public data goes to the cloud API; confirm before any company invoice is used.
+\end{itemize}
+
+\end{document}

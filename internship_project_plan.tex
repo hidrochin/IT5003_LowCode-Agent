@@ -1,0 +1,371 @@
+% Internship Project Proposal
+% Build:  tectonic internship_project_plan.tex
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage[table]{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{ragged2e}
+\usepackage{enumitem}
+\usepackage{parskip}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{framed}
+\usepackage{caption}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+
+% ---- colors ----
+\definecolor{accent}{HTML}{1F4E79}
+\definecolor{inkgray}{HTML}{5B6572}
+\definecolor{rowlt}{HTML}{EEF2F7}
+\hypersetup{colorlinks=true,urlcolor=accent,linkcolor=accent,citecolor=accent}
+
+% ---- headings ----
+\titleformat{\section}{\sffamily\large\bfseries\color{accent}}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\sffamily\normalsize\bfseries\color{black}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+
+% ---- header / footer ----
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[L]{\footnotesize\color{inkgray}Low-code AI Agent Platform for Business Operations Automation}
+\fancyfoot[R]{\footnotesize\color{inkgray}\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{rowlt}\leaders\hrule height \footrulewidth\hfill}}
+
+% ---- table helpers ----
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.25}
+\newcolumntype{L}{>{\RaggedRight\arraybackslash}X}
+\newcommand{\hdr}[1]{\textcolor{white}{\textbf{#1}}}
+\newcommand{\headrow}{\rowcolor{accent}}
+
+% tighter lists
+\setlist[itemize]{leftmargin=1.4em,itemsep=2pt,topsep=3pt}
+
+\begin{document}
+
+% ============================ COVER ============================
+\begin{titlepage}
+\thispagestyle{empty}
+\vspace*{\fill}
+\begin{center}
+{\color{accent}\rule{0.6\textwidth}{0.8pt}}\\[1.4em]
+{\sffamily\bfseries\color{accent}\huge Low-code AI Agent Platform\\[0.4em]
+for Business Operations Automation}\\[1.4em]
+{\color{accent}\rule{0.6\textwidth}{0.8pt}}\\[1.2em]
+{\sffamily\large\color{inkgray} Internship Project Proposal}
+\end{center}
+\vspace*{\fill}
+\end{titlepage}
+
+% ============================ TOC ============================
+\tableofcontents
+\thispagestyle{fancy}
+\newpage
+
+% ============================ EXEC SUMMARY ============================
+\section*{Executive Summary}
+\addcontentsline{toc}{section}{Executive Summary}
+
+This document proposes a \textbf{Generative-AI} internship project. Rather than building a low-code AI platform from scratch, it builds on \textbf{Dify}, a leading open-source, self-hostable low-code AI agent platform (Apache-2.0), and contributes one focused Generative-AI feature: a \textbf{Self-Correcting Extraction Agent} that extracts structured data from Vietnamese invoices and then uses a reflect--validate--correct loop to detect and fix its own errors before producing a final result.
+
+The plan is deliberately scoped around a \textbf{single end-to-end MVP} (one model, one document type, one correction loop, one reproducible evaluation). Everything beyond that is placed in an explicit optional tier that must justify itself. Because the central hypothesis (self-correction improves reliability) is unproven and could fail, the plan front-loads an \textbf{early go/no-go experiment} that compares single-pass extraction against self-correction on a small labeled set, measuring both accuracy and operational cost, \emph{before} committing to the full build. A well-measured negative or conditional result is treated as a valid outcome, and a minimum deliverable is defined in case development falls behind.
+
+The schedule is dated and anchored to a \textbf{final deadline of 15 January 2027}, at approximately 20 hours per week, with per-task effort, milestone review dates, and reserved time for integration, testing, and documentation.
+
+\emph{This is a first draft prepared for review; dates, effort estimates, and the acceptance threshold are proposals to be confirmed.}
+
+% ============================ 1 ============================
+\section{Project Overview and Business Motivation}
+
+Manual data entry from invoices and receipts is slow, error-prone, and costly. Generative-AI extraction can automate it, but naive single-pass extraction is unreliable: models can hallucinate fields, misread totals, or silently emit invalid data, which is unacceptable for financial records. This project investigates whether making the agent \textbf{check and correct its own output} improves reliability enough for operational use, and contributes that capability to the open-source Dify platform. Operations staff assemble the automation visually in Dify; the student's contribution is the self-correcting extraction capability.
+
+% ============================ 2 ============================
+\section{Problem Statement and Proposed Solution}
+
+\textbf{Problem.} Single-pass Generative-AI extraction is not reliable enough for business operations and has no built-in way to notice or fix its own errors.
+
+\textbf{Solution.} A \textbf{Self-Correcting Extraction Agent}, built as standalone Generative-AI logic first and then integrated into Dify via the simplest supported extension mechanism. The agent extracts into a schema, reflects on and critiques its own output, validates it with deterministic rules, corrects detected errors in a bounded loop, and routes low-confidence cases to a human.
+
+% ============================ 3 ============================
+\section{Research Question and Hypothesis}
+
+\textbf{Research question.} Under what conditions, and by how much, does an LLM self-correction loop (reflect, validate, correct) improve the reliability of structured extraction from Vietnamese invoices compared with single-pass extraction, and at what additional cost in model calls and latency?
+
+\textbf{Hypothesis.} Self-correction increases accuracy on critical fields and reduces invalid or hallucinated values, at a bounded increase in cost; but it may also regress some initially-correct fields, so the net effect must be measured, not assumed.
+
+\textbf{Stance on outcomes.} Success is \emph{not} defined as beating the baseline at any cost. A rigorous result showing when and why self-correction helps, hurts, or is not worth the cost is a valid and valuable outcome. The regression risk (a correct answer made worse) is treated as a first-class measured quantity.
+
+% ============================ 4 ============================
+\section{Objectives and Measurable Success Criteria}
+
+\begin{tabularx}{\textwidth}{@{}c l p{3cm} L@{}}
+\headrow \hdr{\#} & \hdr{Tier} & \hdr{Objective} & \hdr{Success criterion (measurable)} \\
+\midrule
+O1 & Committed & Reproducible baseline & Single-pass extraction runs on a frozen, manually-labeled Vietnamese-invoice set via a fully specified evaluation harness; baseline numbers recorded. \\
+O2 & Committed & Self-correction implemented & The reflect, validate, correct loop runs with a bounded iteration limit and a confidence signal. \\
+O3 & Committed & Rigorous comparison & Single-pass vs self-correcting is measured on accuracy (overall and critical fields), correction-success rate, regression rate, invalid-value rate, and cost/latency. The acceptance threshold is agreed at the M1 go/no-go review, after the baseline is known. \\
+O4 & Committed & Dify integration & The agent is integrated into Dify via the simplest supported extension and demonstrated end-to-end on the MVP path (standalone fallback if blocked). \\
+O5 & Optional & Extensions (if ahead) & Human-review routing; a second model (Qwen3-VL) comparison; formal plugin packaging. Each must justify its inclusion. \\
+\bottomrule
+\end{tabularx}
+
+% ============================ 5 ============================
+\section{Scope: Committed MVP vs Optional Extensions}
+
+\textbf{Committed MVP (the one end-to-end system):} one model (Gemini free tier); one document type (Vietnamese invoices); one self-correction loop; one frozen labeled evaluation set with a specified harness; standalone implementation plus integration via the simplest supported Dify extension; report and demonstration.
+
+\textbf{Optional extensions} (only if the MVP is complete and on schedule; each must justify itself): human-review routing in the workflow; a second model (local Qwen3-VL) and model comparison; formal Dify plugin packaging/distribution; a second document type; LLM-as-judge critique evaluation; confidence calibration.
+
+\textbf{Out of scope (explicit):} rewriting or re-architecting Dify core; building a new platform; production deployment and security hardening; multi-tenancy and role-based access control; model fine-tuning or training.
+
+% ============================ 6 ============================
+\section{Prioritized Features (MoSCoW)}
+
+\begin{itemize}
+\item \textbf{Must have:} frozen labeled invoice set; specified evaluation harness; single-pass baseline; the reflect--validate--correct loop (bounded); the single-pass vs self-correcting comparison; standalone agent runnable and reproducible.
+\item \textbf{Should have:} integration into Dify via the simplest supported extension; critical-field and cost/latency reporting; unit tests for validation and loop control.
+\item \textbf{Could have:} human-review routing; local Qwen3-VL and model comparison; formal plugin packaging; LLM-as-judge; a second document type.
+\item \textbf{Will not have (this internship):} Dify core changes, role-based access control, multi-tenancy, production hardening, fine-tuning.
+\end{itemize}
+
+% ============================ 7 ============================
+\section{High-Level Architecture and Technology Stack}
+
+The Generative-AI logic is built and proven standalone, then integrated into Dify (reused, not rebuilt) through the simplest supported extension.
+
+\begin{framed}
+{\footnotesize\begin{verbatim}
+   +------------------- Dify platform (self-hosted) --------------------+
+   | Visual workflow / Chatflow builder | Model mgmt | Review UI         |
+   +-----------------------+--------------------------------------------+
+                           | simplest supported extension (e.g. Tool)
+            +--------------v---------------+
+            |  Self-Correcting Extraction  |  <- GenAI contribution
+            |  Agent (standalone Python,   |     (built & proven first)
+            |  then wrapped for Dify)      |
+            |                              |
+            |  1. Extract  -> schema(JSON) |   (multimodal GenAI)
+            |  2. Reflect  / critique      |   (GenAI self-evaluation)
+            |  3. Validate / rules         |   (deterministic checks)
+            |  4. Correct  / revise        |---> bounded loop
+            |  5. Confidence -> route      |
+            +--------------+---------------+
+                           | calls
+            +--------------v---------------+
+            |  Model layer: Gemini (cloud) |
+            |  [optional: local Qwen3-VL]  |
+            +------------------------------+
+\end{verbatim}}
+\end{framed}
+
+\textbf{Stack:} Python with \texttt{uv} for the standalone agent and evaluation harness; Pydantic/JSON schema for structured output; Google Gemini API (cloud, free tier) as the single committed model; Dify (Apache-2.0), self-hosted via Docker, extended through the simplest supported mechanism; optional local Qwen3-VL (Ollama / MLX) only in the optional tier.
+
+% ============================ 8 ============================
+\section{The Generative-AI Innovation: Self-Correcting Extraction Agent}
+
+This is the focus of the Generative-AI work.
+
+\begin{itemize}
+\item \textbf{Extract.} A multimodal prompt turns the invoice into a schema-constrained record (vendor, invoice number, date, line items, subtotal, tax, total).
+\item \textbf{Reflect.} A critique prompt asks the model to compare its extraction against the source and a rubric, listing concrete suspected errors (missing fields, misread digits, inconsistent totals, possible hallucinations) rather than a vague score.
+\item \textbf{Validate.} Deterministic rules run in code (line items sum to subtotal and total, required fields present, dates and currency well-formed). These catch what the model's self-critique misses.
+\item \textbf{Correct.} If issues were found, a revision prompt fixes only those, optionally re-examining the relevant region. The loop repeats until no issues remain or a maximum iteration count is reached (bounded to control cost).
+\item \textbf{Confidence and routing.} A confidence signal is derived from residual issues; low-confidence cases are routed to human review (optional tier).
+\end{itemize}
+
+\textbf{Generative-AI topics exercised:} multimodal document understanding, schema-constrained generation, prompt engineering for extraction/critique/revision, self-reflection and self-refinement loops, hallucination control, and evaluation of generative quality.
+
+% ============================ 9 ============================
+\section{Early Go/No-Go Experiment (De-risking the Hypothesis)}
+
+Before committing to the full architecture, an early experiment (completed by the M1 review) tests the core hypothesis cheaply:
+
+\begin{itemize}
+\item Build a minimal single-iteration self-correction prototype and the single-pass baseline.
+\item Run both on the frozen labeled set and measure: critical-field accuracy, overall accuracy, correction-success rate, regression rate, and cost (average model calls and latency per document).
+\item \textbf{Decision gate (M1):} with the team lead, review the numbers and set the acceptance threshold on critical-field improvement. If self-correction shows a worthwhile, cost-justified gain, proceed to the full build (hardened loop, integration). If it does not, pivot to the fallback deliverable (Section~\ref{sec:contingency}) rather than trying to force a win.
+\end{itemize}
+
+% ============================ 10 ============================
+\section{Evaluation Methodology}
+
+\textbf{Dataset.} A fixed set of approximately 25 Vietnamese invoices, frozen after annotation, with manually-verified ground truth stored as JSON. Sources: public, anonymized, and synthetic. Because LLM output is non-deterministic, key numbers are averaged over multiple runs (mean reported, variance noted), at a low fixed temperature.
+
+\textbf{Fields and criticality.} Vendor, invoice number, date, line items (description, quantity, unit price, amount), subtotal, tax (VAT), total. \textbf{Critical fields reported separately: invoice number, total, and date.}
+
+\textbf{Per-field match rules (normalized, not raw string):}
+
+\begin{tabularx}{\textwidth}{@{}p{4.2cm} L@{}}
+\headrow \hdr{Field type} & \hdr{Normalization / match rule} \\
+\midrule
+Monetary (total, subtotal, amounts) & Strip thousand separators and currency symbols, parse to number, compare numerically. Thus \texttt{1.000.000 VND} equals \texttt{1000000}. \\
+Date & Normalize to ISO (YYYY-MM-DD); equivalent formats count as a match. \\
+Vendor / text & Trim, collapse whitespace, case-insensitive exact match (diacritics preserved). \\
+Quantity / integer & Exact numeric match. \\
+\bottomrule
+\end{tabularx}
+
+\vspace{4pt}
+\textbf{Scoring rules.} A field is correct only if it normalizes to the ground truth. A required field that is missing counts as incorrect. An optional field counts as correct only when its presence/absence matches ground truth. A value present in the extraction but absent/unsupported in the document is a hallucination (counted incorrect and tracked separately). A formatting difference that normalizes to equal is correct, not an error.
+
+\textbf{Metrics reported:}
+
+\begin{tabularx}{\textwidth}{@{}p{4.6cm} L@{}}
+\headrow \hdr{Metric} & \hdr{Definition} \\
+\midrule
+Field accuracy (overall, per-field) & Share of fields matching ground truth after normalization. \\
+Critical-field accuracy & Same, restricted to invoice number, total, and date. \\
+Invalid / unsupported rate & Share of extracted values that are invalid or hallucinated. \\
+Correction-success rate & Baseline-wrong fields that the loop fixed, over all baseline-wrong fields. \\
+Regression rate & Baseline-correct fields that the loop broke, over all baseline-correct fields. \\
+Cost per document & Average model calls, latency, and token cost, single-pass vs self-correcting. \\
+\bottomrule
+\end{tabularx}
+
+\vspace{4pt}
+\textbf{Reproducibility.} Versioned dataset and scripts; a single command reproduces the full evaluation.
+
+% ============================ 11 ============================
+\section{Integration Strategy}
+
+The Generative-AI logic is implemented and tested as a standalone Python module with a clear interface (input: document content plus target schema; output: structured record plus metadata) \emph{before} any platform integration. A dedicated spike then establishes:
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=2pt,topsep=3pt]
+\item how the agent receives document content and returns structured results inside Dify;
+\item which Dify extension mechanism (Tool plugin, custom node, or Agent-Strategy) supports the required inputs and outputs;
+\item whether a plugin suffices or a fork modification is genuinely required;
+\item how to run and test the extension locally (Docker-hosted Dify plus the plugin CLI).
+\end{enumerate}
+
+\textbf{Commitment:} integrate via the \emph{simplest supported} mechanism (expected: a Tool plugin wrapping the standalone agent). \textbf{Forking or modifying Dify core requires a concrete, documented justification} and team-lead approval. If integration proves infeasible in the available time, the standalone agent plus its evaluation remains the deliverable (see Section~\ref{sec:contingency}).
+
+% ============================ 12 ============================
+\section{Learning and Research Activities}
+
+\begin{itemize}
+\item Self-reflection and self-refinement agent patterns, and when iterative correction helps versus wastes tokens.
+\item Multimodal document understanding and schema-constrained generation; prompt engineering for extraction, critique, and revision.
+\item Dify architecture, extension mechanisms, and the plugin CLI; local Dify hosting with Docker.
+\item The Gemini API and its free-tier limits; Vietnamese-language considerations for extraction.
+\end{itemize}
+
+% ============================ 13 ============================
+\section{Implementation Schedule}
+
+Start assumed Monday 13 October 2026; deadline 15 January 2027; approximately 20 hours per week. The two year-end weeks are treated as holiday-reduced buffer. Integration, testing, and documentation time is reserved explicitly.
+
+{\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{@{}p{0.5cm} p{1.9cm} p{6.0cm} p{0.9cm} p{4.5cm}@{}}
+\headrow \hdr{Wk} & \hdr{Dates} & \hdr{Key tasks} & \hdr{Effort} & \hdr{Output} \\
+\midrule
+\endfirsthead
+\headrow \hdr{Wk} & \hdr{Dates} & \hdr{Key tasks} & \hdr{Effort} & \hdr{Output} \\
+\midrule
+\endhead
+1 & 13--17 Oct & Env setup (uv, Gemini access); study self-reflection; begin collecting invoices & 20h & Working env; first multimodal call; sample set started \\
+2 & 20--24 Oct & Define invoice schema; build single-pass extraction; begin ground-truth annotation & 20h & Baseline extractor; partial labels \\
+3 & 27--31 Oct & Freeze labeled set (approx. 25); build evaluation harness (normalized metrics); measure baseline & 20h & Frozen set; harness; baseline numbers \\
+4 & 3--7 Nov & Minimal single-iteration self-correction; run go/no-go comparison (accuracy, regression, cost) & 20h & Comparison data for M1 \\
+5 & 10--14 Nov & (If GO) harden loop: iteration control, convergence, confidence; prompt tuning & 20h & Hardened correction loop \\
+6 & 17--21 Nov & Full evaluation: accuracy, correction-success, regression, invalid rate, cost; critical-field breakdown & 20h & Complete evaluation results \\
+7 & 24--28 Nov & Integration spike: choose simplest Dify extension; prototype document-in / structured-out & 20h & Integration decision + prototype \\
+8 & 1--5 Dec & Integrate agent into Dify; run end-to-end in a workflow & 20h & Agent working inside Dify \\
+9 & 8--12 Dec & Unit tests (validation, loop control); bug-fix; reproducibility scripts and README & 20h & Tests passing; reproducible build \\
+10 & 15--19 Dec & Hardening and buffer; optional: start human-review routing if ahead & 20h & Stabilized MVP \\
+11 & 21--25 Dec & Holiday-reduced buffer / catch-up / optional extension & \textasciitilde10h & Buffer \\
+12 & 28 Dec--1 Jan & Holiday-reduced buffer / optional extension (e.g. Qwen3-VL) & \textasciitilde10h & Buffer / optional result \\
+13 & 4--8 Jan & Write report; finalize results, limitations, future work; polish README & 20h & Draft report \\
+14 & 11--15 Jan & Slides; demo rehearsal; final buffer; submission & 20h & Final delivery \\
+\bottomrule
+\end{longtable}
+}
+
+Approximate committed effort: \textasciitilde260 hours, with buffer concentrated in Weeks 10--12 and 14.
+
+% ============================ 14 ============================
+\section{Milestones, Review Dates, Deliverables, and Acceptance Criteria}
+
+{\small
+\begin{tabularx}{\textwidth}{@{}p{2.6cm} p{2.3cm} L L@{}}
+\headrow \hdr{Milestone} & \hdr{Review date} & \hdr{Deliverable} & \hdr{Acceptance criteria} \\
+\midrule
+M1 -- Go/No-Go & Fri 6 Nov 2026 & Baseline vs minimal self-correction, with cost & Numbers presented; acceptance threshold agreed; go/no-go decision taken \\
+M2 -- Evaluation complete & Fri 20 Nov 2026 & Hardened loop + full comparison & Self-correcting beats baseline at the agreed threshold, OR a documented negative result plus fallback \\
+M3 -- Dify integration & Fri 4 Dec 2026 & Agent running inside Dify & MVP path runs end-to-end via the chosen extension \\
+M4 -- Hardened MVP & Fri 18 Dec 2026 & Tested, reproducible MVP & Unit tests pass; one-command evaluation reproduces results \\
+M5 -- Final delivery & Fri 15 Jan 2027 & Code, report, slides, demo & All Must and agreed Should features done; documentation complete \\
+\bottomrule
+\end{tabularx}
+}
+
+% ============================ 15 ============================
+\section{Risks, Dependencies, and Mitigation}
+
+{\small
+\begin{tabularx}{\textwidth}{@{}L c L@{}}
+\headrow \hdr{Risk / dependency} & \hdr{Impact} & \hdr{Mitigation} \\
+\midrule
+Self-correction does not beat baseline, or costs too much & High & Early go/no-go experiment (M1); bounded iterations; deterministic validation always adds value; honest fallback deliverable \\
+Revision regresses correct fields & High & Regression rate measured explicitly; correct only flagged issues; keep best-of candidates \\
+Dify integration friction & Medium & Standalone-first; integration spike; simplest extension; standalone fallback \\
+Vietnamese extraction accuracy & Medium & Prompt engineering; multimodal input avoids OCR errors \\
+Free-tier rate limits (Gemini) & Medium & Cache results; batch evaluation \\
+Sample invoice data availability & High & Source public/anonymized/synthetic early (Week 1); confirm company data option \\
+Data-privacy policy on cloud API & Medium & Optional local Qwen3-VL path; confirm policy with team lead \\
+Holiday weeks reduce capacity & Medium & Weeks 11--12 planned as reduced buffer, not critical-path work \\
+\bottomrule
+\end{tabularx}
+}
+
+% ============================ 16 ============================
+\section{Contingency Plan and Minimum Deliverable}
+\label{sec:contingency}
+
+Features are dropped in this order if time runs short: optional extensions first (LLM-as-judge, second document type, second model, plugin packaging, human-review), then Dify integration (keep the standalone agent), then reduce the evaluation set, and finally simplify the loop to a single reflect-and-correct pass.
+
+\textbf{Minimum deliverable (the floor):} a reproducible comparison of single-pass extraction versus a one-iteration self-correction on a frozen, labeled Vietnamese-invoice set, with accuracy, regression, and cost results and honest findings, delivered as standalone code and a report, even if self-correction does not win and even if Dify integration is not reached.
+
+% ============================ 17 ============================
+\section{Final Deliverables and Completion Criteria}
+
+\begin{itemize}
+\item Source code: standalone self-correcting agent, evaluation harness, and (if reached) the Dify integration, with a README and a one-command reproduction.
+\item Written report: problem, self-correction design, implementation, evaluation methodology and results (including cost and regression), limitations, and future work.
+\item Slide deck and a live demonstration.
+\item This plan document (PDF plus editable LaTeX source).
+\end{itemize}
+
+\textbf{Completion definition:} the committed MVP objectives (O1--O4) are met, with O3 assessed against the threshold agreed at M1 (a documented negative result satisfies O3); the minimum deliverable is met at worst; and the report, demo, and slides are delivered by 15 January 2027.
+
+% ============================ 18 ============================
+\section{Open Items to Confirm}
+
+\begin{itemize}
+\item \textbf{Start date and availability:} start assumed 13 October 2026 at \textasciitilde20h/week; confirm, and confirm holiday availability over Weeks 11--12 (21 Dec -- 1 Jan).
+\item \textbf{Acceptance threshold:} the required critical-field improvement over baseline is to be agreed at the M1 go/no-go review, once the baseline is measured.
+\item \textbf{Sample invoice data:} confirm whether company-provided anonymized invoices are available, versus public/synthetic sources.
+\item \textbf{Data privacy:} confirm whether real invoices may be sent to a cloud API, or whether the local-model path is required.
+\item \textbf{Integration target:} confirm that a plugin/custom-node extension is acceptable and that forking Dify core is only on documented justification.
+\end{itemize}
+
+% ============================ 19 ============================
+\section{References}
+
+\begin{itemize}
+\item Dify platform: \url{https://dify.ai/}
+\item Dify plugin ecosystem and development: \url{https://dify.ai/blog/dify-v1-0-building-a-vibrant-plugin-ecosystem}
+\item Dify plugin CLI documentation: \url{https://docs.dify.ai/en/develop-plugin/getting-started/cli}
+\item Open-source low-code AI platform comparison (2026): \url{https://jimmysong.io/blog/open-source-ai-agent-workflow-comparison/}
+\item Google Gemini API free tier (2026): \url{https://tokenmix.ai/blog/gemini-api-free-tier-limits}
+\item Qwen3-VL local setup on Apple Silicon (2026): \url{https://localaimaster.com/blog/qwen-3-vl-local-setup}
+\end{itemize}
+
+\end{document}

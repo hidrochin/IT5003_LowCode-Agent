@@ -1,0 +1,149 @@
+# CLAUDE.md
+
+Guidance for Claude Code when working in this repository.
+
+## What this project is
+
+A **Generative-AI internship project**: a **Rule-Guided Self-Correcting Extraction Agent** that
+extracts structured data from invoices/receipts (primarily **Vietnamese**), checks it with
+deterministic rules, and asks the model to revise only the fields that break a rule. It runs as a
+Python **FastAPI** service and is used from the open-source **Dify** low-code platform through a
+**Custom Tool (OpenAPI)**, inside an operational workflow (extract → validate → route to a records
+sink or to human review).
+
+Assigned topic: *Xây dựng hệ thống Low-code AI Agent Platform hỗ trợ tự động hóa vận hành doanh
+nghiệp*. Dify is the low-code platform (reused, never forked); our contribution is the agent and
+the workflow.
+
+**The authoritative spec is the fast-track plan — read it before planning work:**
+- [Fast-Track Internship Project Plan.tex](Fast-Track%20Internship%20Project%20Plan.tex) (source) /
+  `Fast-Track Internship Project Plan.pdf` (rendered)
+- [internship_project_plan.tex](internship_project_plan.tex) is the **superseded** original
+  proposal; keep it for history, don't follow it.
+
+**Deadline: Fri 15 January 2027.** Phase targets (plan §2):
+1 Setup + Dify file round-trip spike — 15–17 Dec · 2 Dataset frozen — 18–22 Dec ·
+3 Engine/loop/tests — 23–30 Dec · 4 Evaluation — 31 Dec–5 Jan · 5 Dify workflow — 5–8 Jan ·
+6 Report/slides — 8–15 Jan.
+**Minimum deliverable:** Phases 1–4 + report, even if the Dify workflow isn't reached.
+
+## Core principles
+
+- **Scope discipline.** One model for results (Gemini Flash free tier), one correction loop, one
+  frozen dataset, one Dify workflow. No Dify core changes, no plugins, no fine-tuning, no RBAC.
+  Stretch work (LLM-reflection ablation, Google Sheets export, second model) only after Phase 6.
+- **Validator gates the model.** The LLM is re-prompted only when `validator.py` reports concrete
+  violations. Records that pass validation exit immediately (early exit).
+- **Consistent ≠ correct.** Passing validation doesn't mean the record is right, and a revision can
+  overwrite a correct field to make the arithmetic work. Never claim zero regression; measure it.
+- **Expected limitation:** rule-consistent errors (wrong invoice number, wrong-but-valid date,
+  wrong vendor) are never flagged, so little gain is expected there. Report it; don't hide it.
+  A well-measured negative result is a valid outcome — don't force a "win".
+- **One codebase.** All logic lives in `src/`; the eval CLI and the FastAPI service call the same
+  functions. No duplicated logic in Dify.
+
+## Tech stack
+
+- **Python 3.12** managed with **`uv`**.
+- **Pydantic v2** for the schema; the schema sent to the model holds **invoice fields only** —
+  metadata (`is_valid`, `confidence_score`, ...) is computed in code.
+- **`openai` SDK against OpenAI-compatible endpoints**, switched purely via `.env`:
+  - Gemini: `BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/`
+  - Ollama (optional, local): `BASE_URL=http://localhost:11434/v1` — `gemma4:12b` and
+    `qwen3.5:9b` are already installed and vision-capable.
+  - Model: `gemini-3.8-flash` (checked in Gemini docs 15 Dec 2026; 3.7 Flash is deprecated). Its
+    free-tier quota isn't published — confirm with a real key. It defaults to medium thinking;
+    use low thinking for extraction to save tokens/latency, and record the setting in results.
+- **PyMuPDF** to rasterize PDFs to images before a model call.
+- **FastAPI + uvicorn** for `POST /extract` and `POST /records`.
+- **Dify** self-hosted via Docker Compose (clone `langgenius/dify` only for its `docker/` folder).
+
+## Repository layout
+
+```
+.env                    # MODEL_NAME, BASE_URL, API_KEY — never committed (see .env.example)
+docker-compose.yml      # FastAPI service on Dify's Docker network
+data/
+  images/               # frozen invoice images (55)
+  ground_truth.json     # labels; each record has `subset` (vn|cord) and `labeled_fields`
+  cache/                # SHA-256 response cache keyed on (image, prompt, model, run_id)
+scripts/
+  build_dataset.py      # CORD-v2 → unified schema mapping + integrity check
+src/
+  schema.py             # InvoiceData (model-facing), ExtractionResponse (with metadata)
+  prompts.py            # extraction + revision prompts — they are the product; keep diffable
+  llm.py                # OpenAI-compatible client, image/PDF encoding, cache, token/latency stats
+  validator.py          # 5 deterministic rules, zero tokens
+  agent.py              # single_pass() and self_correct() — early exit, ≤2 revisions, guardrail
+  api.py                # FastAPI: POST /extract, POST /records
+eval/
+  normalize.py          # per-field normalization
+  metrics.py            # accuracy, critical-field, correction-success, regression, invalid, cost
+  evaluate.py           # A/B benchmark CLI, one command
+tests/                  # pytest: validator, agent loop (fake LLM), normalization, metrics
+```
+
+## Schema and rules
+
+Fields: `vendor_name`, `invoice_number`, `invoice_date` (ISO), `line_items[]`
+(`description`, `quantity`, `unit_price`, `amount`), `subtotal`, `discount_amount` (opt, 0),
+`service_charge` (opt, 0), `tax_amount`, `total_amount`. Money as numbers (VND has no decimals).
+
+Validator rules (with a tolerance; a rule whose inputs are absent is **skipped, not failed**):
+1. Mandatory fields present and `total_amount > 0`.
+2. `invoice_date` is ISO `YYYY-MM-DD`.
+3. Per line item: `|quantity × unit_price − amount| ≤ tol`.
+4. `|Σ line_items.amount − subtotal| ≤ tol`.
+5. `|subtotal − discount_amount + service_charge + tax_amount − total_amount| ≤ tol`.
+
+Loop: extract → validate → if 0 errors, exit → else revise **only the flagged fields** (image +
+error list), max 2 revisions → accept a revision only if violation count **strictly decreases**;
+return the best record seen.
+`confidence_score = max(0, 1 − 0.25 × remaining_violations)`, minus 0.25 if a mandatory field is
+missing. It's a validation signal, not a calibrated probability. Dify routes on
+`is_valid and confidence_score >= 0.8`.
+
+## Evaluation contract
+
+- **Dataset (frozen, 55):** 25 Vietnamese (primary; manually labeled, all fields) + 30 CORD-v2
+  (Indonesian receipts, CC BY 4.0; 15 easy + 15 hard). **CORD has no vendor, invoice number, or
+  date labels** — those are unlabeled there and **excluded from scoring**, not counted wrong.
+- **Normalized matching:** money — strip separators/currency, compare numerically
+  (`1.250.000 VND` == `1250000`); date — ISO; text — trim, collapse whitespace, case-insensitive,
+  keep diacritics; quantity — exact. A difference that normalizes equal is **correct**.
+- **Line items:** align by order, score fields per item; report count mismatch separately.
+- **Report per subset (`vn`, `cord`) and pooled.** Critical fields (invoice number, date, total)
+  are reported on the `vn` subset.
+- **Metrics:** overall/per-field accuracy, critical-field accuracy, correction-success rate,
+  **regression rate** (first-class), math/format-invalid rate, cost (calls, tokens, latency).
+- **3 runs** at temperature 0 with distinct `run_id`s; report mean and note variance.
+
+## Dev commands
+
+```bash
+uv sync                                   # install
+uv run pytest                             # tests
+uv run python -m eval.evaluate            # A/B benchmark (one command)
+uv run uvicorn src.api:app --reload       # API locally
+tectonic "Fast-Track Internship Project Plan.tex"   # rebuild the plan PDF
+```
+
+## Dify integration notes
+
+- Dify passes uploaded files as **URLs on its own file server**; the API must fetch them.
+- Dify's **SSRF proxy blocks internal hosts** by default — run the API on Dify's Docker network
+  and configure the proxy. Fallback: the workflow **HTTP Request** node with a multipart file body.
+- Records sink is our own `POST /records` (CSV/SQLite). Google Sheets is optional.
+
+## Open items (confirm with team lead — don't assume)
+
+- Sign-off on the revised title and the rule-guided method.
+- Dataset composition (25 VN + 30 CORD).
+- Acceptance threshold, once baseline numbers exist.
+- Data privacy: only public data goes to the cloud API.
+
+## Conventions
+
+- Prompts live in `src/prompts.py` and are version-controlled.
+- Everything measurable is reproducible by one command; commit the harness, not just results.
+- Never commit `.env` or API keys. Don't send company/real invoices to the cloud without sign-off.
