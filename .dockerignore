@@ -1,0 +1,10 @@
+.venv
+.git
+.env
+data
+tests
+eval
+scripts
+results
+*.pdf
+*.tex

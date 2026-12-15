@@ -1,0 +1,28 @@
+# Runs the extraction API next to a self-hosted Dify (started from ~/Desktop/dify/docker).
+# Dify's compose project is named "docker", so its networks are docker_default and
+# docker_ssrf_proxy_network. Dify reaches us at http://invoice-agent:8000 through its SSRF proxy,
+# which must allow it: set SSRF_PROXY_ALLOW_PRIVATE_DOMAINS=invoice-agent in dify/docker/.env.
+services:
+  invoice-agent:
+    build: .
+    container_name: invoice-agent
+    env_file: .env
+    environment:
+      # Inside the container, Ollama on the Mac is host.docker.internal, not localhost.
+      # When .env points at Gemini, set AGENT_BASE_URL to the Gemini URL (or remove this line).
+      BASE_URL: ${AGENT_BASE_URL:-http://host.docker.internal:11434/v1}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+    networks:
+      - dify_default
+      - dify_ssrf
+
+networks:
+  dify_default:
+    external: true
+    name: docker_default
+  dify_ssrf:
+    external: true
+    name: docker_ssrf_proxy_network

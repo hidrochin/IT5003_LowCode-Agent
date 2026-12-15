@@ -48,9 +48,17 @@ the workflow.
 - **Pydantic v2** for the schema; the schema sent to the model holds **invoice fields only** —
   metadata (`is_valid`, `confidence_score`, ...) is computed in code.
 - **`openai` SDK against OpenAI-compatible endpoints**, switched purely via `.env`:
-  - Gemini: `BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/`
-  - Ollama (optional, local): `BASE_URL=http://localhost:11434/v1` — `gemma4:12b` and
-    `qwen3.5:9b` are already installed and vision-capable.
+  - **Local first (current default):** Ollama `BASE_URL=http://localhost:11434/v1`,
+    `MODEL_NAME=qwen3.5-9b-24k`, `REASONING_EFFORT=none`. Smoke test (16 Dec, synthetic VN
+    receipt): 6/6 key fields in ~10 s; thinking on was 2–3× slower with no gain.
+    Use the `-24k`/`-32k` variants — plain tags load with a 4k context.
+  - **Pre-labeling** of ground truth uses a *different* family, `gemma4-12b-32k`, so labels
+    don't inherit the evaluated model's mistakes; a human corrects every pre-label.
+  - Gemini (final eval/demo, once a key exists):
+    `BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/`
+  - **The response_format schema must mark every property required** (nullable stays
+    nullable). Pydantic leaves defaulted fields out of `required`, and Ollama's constrained
+    decoding then lets the model stop early (no vendor, no line items).
   - Model: `gemini-3.8-flash` (checked in Gemini docs 15 Dec 2026; 3.7 Flash is deprecated). Its
     free-tier quota isn't published — confirm with a real key. It defaults to medium thinking;
     use low thinking for extraction to save tokens/latency, and record the setting in results.
@@ -137,8 +145,7 @@ tectonic "Fast-Track Internship Project Plan.tex"   # rebuild the plan PDF
 
 ## Open items (confirm with team lead — don't assume)
 
-- Sign-off on the revised title and the rule-guided method.
-- Dataset composition (25 VN + 30 CORD).
+- ✅ Team lead signed off on the fast-track plan (title, rule-guided method, dataset) — 16 Dec 2026.
 - Acceptance threshold, once baseline numbers exist.
 - Data privacy: only public data goes to the cloud API.
 

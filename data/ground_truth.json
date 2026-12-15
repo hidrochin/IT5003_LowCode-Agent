@@ -1,0 +1,1243 @@
+{
+  "version": 1,
+  "records": [
+    {
+      "id": "cord_001",
+      "image": "images/cord_001.jpg",
+      "subset": "cord",
+      "tier": "easy",
+      "labeled_fields": [
+        "discount_amount",
+        "service_charge",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "J.STB PROMO",
+            "quantity": null,
+            "unit_price": null,
+            "amount": 17500.0
+          },
+          {
+            "description": "Y.B.BAT",
+            "quantity": null,
+            "unit_price": null,
+            "amount": 46000.0
+          },
+          {
+            "description": "Y.BASO PROM",
+            "quantity": null,
+            "unit_price": null,
+            "amount": 27500.0
+          }
+        ],
+        "subtotal": null,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": null,
+        "total_amount": 91000.0
+      }
+    },
+    {
+      "id": "cord_002",
+      "image": "images/cord_002.jpg",
+      "subset": "cord",
+      "tier": "easy",
+      "labeled_fields": [
+        "subtotal",
+        "discount_amount",
+        "service_charge",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "DONAT GULA",
+            "quantity": 1.0,
+            "unit_price": 11000.0,
+            "amount": 11000.0
+          }
+        ],
+        "subtotal": 11000.0,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": null,
+        "total_amount": 11000.0
+      }
+    },
+    {
+      "id": "cord_003",
+      "image": "images/cord_003.jpg",
+      "subset": "cord",
+      "tier": "easy",
+      "labeled_fields": [
+        "discount_amount",
+        "service_charge",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "EGG TART",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 13000.0
+          },
+          {
+            "description": "CHOCO CUS ARD PASTRY",
+            "quantity": 2.0,
+            "unit_price": null,
+            "amount": 24000.0
+          },
+          {
+            "description": "REDBEAN BREAD",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 9000.0
+          }
+        ],
+        "subtotal": null,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": null,
+        "total_amount": 46000.0
+      }
+    },
+    {
+      "id": "cord_004",
+      "image": "images/cord_004.jpg",
+      "subset": "cord",
+      "tier": "easy",
+      "labeled_fields": [
+        "subtotal",
+        "discount_amount",
+        "service_charge",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "CINNAMON SUGAR",
+            "quantity": 1.0,
+            "unit_price": 17000.0,
+            "amount": 17000.0
+          }
+        ],
+        "subtotal": 17000.0,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": null,
+        "total_amount": 17000.0
+      }
+    },
+    {
+      "id": "cord_005",
+      "image": "images/cord_005.jpg",
+      "subset": "cord",
+      "tier": "easy",
+      "labeled_fields": [
+        "discount_amount",
+        "service_charge",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "BANABERRY FRESH CREAM CAK",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 230000.0
+          }
+        ],
+        "subtotal": null,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": null,
+        "total_amount": 230000.0
+      }
+    },
+    {
+      "id": "cord_006",
+      "image": "images/cord_006.jpg",
+      "subset": "cord",
+      "tier": "easy",
+      "labeled_fields": [
+        "discount_amount",
+        "service_charge",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "Lemon Tea (L)",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 25000.0
+          },
+          {
+            "description": "Caramel Small",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 38000.0
+          }
+        ],
+        "subtotal": null,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": null,
+        "total_amount": 63000.0
+      }
+    },
+    {
+      "id": "cord_007",
+      "image": "images/cord_007.jpg",
+      "subset": "cord",
+      "tier": "easy",
+      "labeled_fields": [
+        "discount_amount",
+        "service_charge",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "Propolis Cair",
+            "quantity": 1.0,
+            "unit_price": 156000.0,
+            "amount": 156000.0
+          }
+        ],
+        "subtotal": null,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": null,
+        "total_amount": 156000.0
+      }
+    },
+    {
+      "id": "cord_008",
+      "image": "images/cord_008.jpg",
+      "subset": "cord",
+      "tier": "easy",
+      "labeled_fields": [
+        "discount_amount",
+        "service_charge",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "NASI GOR SFD TLR",
+            "quantity": 1.0,
+            "unit_price": 35000.0,
+            "amount": 35000.0
+          },
+          {
+            "description": "ES TEH TAWAR",
+            "quantity": 1.0,
+            "unit_price": 3000.0,
+            "amount": 3000.0
+          }
+        ],
+        "subtotal": null,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": null,
+        "total_amount": 38000.0
+      }
+    },
+    {
+      "id": "cord_009",
+      "image": "images/cord_009.jpg",
+      "subset": "cord",
+      "tier": "easy",
+      "labeled_fields": [
+        "discount_amount",
+        "service_charge",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "[MD] SOFT STEAMED CHEESEC",
+            "quantity": 2.0,
+            "unit_price": null,
+            "amount": 20000.0
+          },
+          {
+            "description": "[MD] SOFT STEAMED CHOCOCA",
+            "quantity": 2.0,
+            "unit_price": null,
+            "amount": 20000.0
+          }
+        ],
+        "subtotal": null,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": null,
+        "total_amount": 40000.0
+      }
+    },
+    {
+      "id": "cord_010",
+      "image": "images/cord_010.jpg",
+      "subset": "cord",
+      "tier": "easy",
+      "labeled_fields": [
+        "discount_amount",
+        "service_charge",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "TWIST DONUT",
+            "quantity": 6.0,
+            "unit_price": null,
+            "amount": 54000.0
+          },
+          {
+            "description": "REDBEAN BREAD",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 9000.0
+          }
+        ],
+        "subtotal": null,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": null,
+        "total_amount": 63000.0
+      }
+    },
+    {
+      "id": "cord_011",
+      "image": "images/cord_011.jpg",
+      "subset": "cord",
+      "tier": "easy",
+      "labeled_fields": [
+        "discount_amount",
+        "service_charge",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "5001-Corn Flakes Cookies",
+            "quantity": 1.0,
+            "unit_price": 56000.0,
+            "amount": 56000.0
+          },
+          {
+            "description": "5003-Chokoreto Cookies",
+            "quantity": 1.0,
+            "unit_price": 62000.0,
+            "amount": 62000.0
+          },
+          {
+            "description": "6002-Plastic Bag Medium",
+            "quantity": 1.0,
+            "unit_price": 0.0,
+            "amount": 0.0
+          }
+        ],
+        "subtotal": null,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": null,
+        "total_amount": 118000.0
+      }
+    },
+    {
+      "id": "cord_012",
+      "image": "images/cord_012.jpg",
+      "subset": "cord",
+      "tier": "easy",
+      "labeled_fields": [
+        "discount_amount",
+        "service_charge",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "TWIST STRAWBERRY DONUT",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 10000.0
+          },
+          {
+            "description": "TLJ CROQUETTE",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 17000.0
+          },
+          {
+            "description": "POTATO PEPPER BAGEL",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 16000.0
+          }
+        ],
+        "subtotal": null,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": null,
+        "total_amount": 43000.0
+      }
+    },
+    {
+      "id": "cord_013",
+      "image": "images/cord_013.jpg",
+      "subset": "cord",
+      "tier": "easy",
+      "labeled_fields": [
+        "subtotal",
+        "discount_amount",
+        "service_charge",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "THAI ICED GREEN TEA",
+            "quantity": 1.0,
+            "unit_price": 24000.0,
+            "amount": 24000.0
+          }
+        ],
+        "subtotal": 24000.0,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": null,
+        "total_amount": 24000.0
+      }
+    },
+    {
+      "id": "cord_014",
+      "image": "images/cord_014.jpg",
+      "subset": "cord",
+      "tier": "easy",
+      "labeled_fields": [
+        "discount_amount",
+        "service_charge",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "TWIST DONUT",
+            "quantity": 2.0,
+            "unit_price": null,
+            "amount": 18000.0
+          },
+          {
+            "description": "BANANA DONUT",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 11000.0
+          },
+          {
+            "description": "CREAMCHEESE BREAD",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 13000.0
+          },
+          {
+            "description": "FRANKFRUT SAUSAGE ROLL",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 12000.0
+          }
+        ],
+        "subtotal": null,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": null,
+        "total_amount": 54000.0
+      }
+    },
+    {
+      "id": "cord_015",
+      "image": "images/cord_015.jpg",
+      "subset": "cord",
+      "tier": "easy",
+      "labeled_fields": [
+        "subtotal",
+        "discount_amount",
+        "service_charge",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "XXL Crispy Chicken",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 40000.0
+          }
+        ],
+        "subtotal": 40000.0,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": null,
+        "total_amount": 40000.0
+      }
+    },
+    {
+      "id": "cord_016",
+      "image": "images/cord_016.jpg",
+      "subset": "cord",
+      "tier": "hard",
+      "labeled_fields": [
+        "subtotal",
+        "discount_amount",
+        "service_charge",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "ICE BLACKCOFFE",
+            "quantity": 2.0,
+            "unit_price": null,
+            "amount": 82000.0
+          },
+          {
+            "description": "AVOCADO COFFEE",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 61000.0
+          },
+          {
+            "description": "CHIKEN KATSU FF",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 51000.0
+          }
+        ],
+        "subtotal": 194000.0,
+        "discount_amount": 19400.0,
+        "service_charge": 0.0,
+        "tax_amount": null,
+        "total_amount": 174600.0
+      }
+    },
+    {
+      "id": "cord_017",
+      "image": "images/cord_017.jpg",
+      "subset": "cord",
+      "tier": "hard",
+      "labeled_fields": [
+        "subtotal",
+        "discount_amount",
+        "service_charge",
+        "tax_amount",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "TRAD KY TOAST CARTE",
+            "quantity": null,
+            "unit_price": null,
+            "amount": 28182.0
+          }
+        ],
+        "subtotal": 28182.0,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": 2818.0,
+        "total_amount": 31000.0
+      }
+    },
+    {
+      "id": "cord_018",
+      "image": "images/cord_018.jpg",
+      "subset": "cord",
+      "tier": "hard",
+      "labeled_fields": [
+        "subtotal",
+        "discount_amount",
+        "service_charge",
+        "tax_amount",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "[REG] BLACK SAKURA",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 45455.0
+          }
+        ],
+        "subtotal": 45455.0,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": 4545.0,
+        "total_amount": 50000.0
+      }
+    },
+    {
+      "id": "cord_019",
+      "image": "images/cord_019.jpg",
+      "subset": "cord",
+      "tier": "hard",
+      "labeled_fields": [
+        "subtotal",
+        "discount_amount",
+        "service_charge",
+        "tax_amount",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "BASO KUAH",
+            "quantity": 1.0,
+            "unit_price": 43636.0,
+            "amount": 43636.0
+          },
+          {
+            "description": "A.MINERAL GELAS",
+            "quantity": 1.0,
+            "unit_price": 3000.0,
+            "amount": 3000.0
+          }
+        ],
+        "subtotal": 46636.0,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": 4664.0,
+        "total_amount": 51300.0
+      }
+    },
+    {
+      "id": "cord_020",
+      "image": "images/cord_020.jpg",
+      "subset": "cord",
+      "tier": "hard",
+      "labeled_fields": [
+        "subtotal",
+        "discount_amount",
+        "service_charge",
+        "tax_amount",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "RedVelvet Cheese Slc",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 38000.0
+          },
+          {
+            "description": "Chicken Baked Rice",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 55000.0
+          },
+          {
+            "description": "Fish n Chips",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 65000.0
+          },
+          {
+            "description": "Mushroom Soup",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 35000.0
+          },
+          {
+            "description": "Chamomile",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 25000.0
+          },
+          {
+            "description": "Iced Tea",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 20000.0
+          }
+        ],
+        "subtotal": 238000.0,
+        "discount_amount": 0.0,
+        "service_charge": 17850.0,
+        "tax_amount": 25585.0,
+        "total_amount": 281435.0
+      }
+    },
+    {
+      "id": "cord_021",
+      "image": "images/cord_021.jpg",
+      "subset": "cord",
+      "tier": "hard",
+      "labeled_fields": [
+        "subtotal",
+        "discount_amount",
+        "service_charge",
+        "tax_amount",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "[LG] BLACK SAKURA",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 59091.0
+          },
+          {
+            "description": "IVINERAL WATER (bundling) 5k",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 4545.0
+          }
+        ],
+        "subtotal": 63636.0,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": 6364.0,
+        "total_amount": 70000.0
+      }
+    },
+    {
+      "id": "cord_022",
+      "image": "images/cord_022.jpg",
+      "subset": "cord",
+      "tier": "hard",
+      "labeled_fields": [
+        "subtotal",
+        "discount_amount",
+        "service_charge",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "Goblin's Mace",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 25000.0
+          },
+          {
+            "description": "Mozarella Hot Dog",
+            "quantity": 2.0,
+            "unit_price": null,
+            "amount": 38000.0
+          },
+          {
+            "description": "Chili Pepper Croquette",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 14000.0
+          },
+          {
+            "description": "Cheese Croquette",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 14000.0
+          },
+          {
+            "description": "Plastik Amook",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 0.0
+          },
+          {
+            "description": "Plastik Putih Take Away",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 0.0
+          }
+        ],
+        "subtotal": 91000.0,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": null,
+        "total_amount": 91000.0
+      }
+    },
+    {
+      "id": "cord_023",
+      "image": "images/cord_023.jpg",
+      "subset": "cord",
+      "tier": "hard",
+      "labeled_fields": [
+        "subtotal",
+        "discount_amount",
+        "service_charge",
+        "tax_amount",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "AMBUSH DBL CHS",
+            "quantity": 4.0,
+            "unit_price": null,
+            "amount": 60000.0
+          },
+          {
+            "description": "AMBUSH CHS BUR",
+            "quantity": 10.0,
+            "unit_price": null,
+            "amount": 100000.0
+          }
+        ],
+        "subtotal": 160000.0,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": 16000.0,
+        "total_amount": 176000.0
+      }
+    },
+    {
+      "id": "cord_024",
+      "image": "images/cord_024.jpg",
+      "subset": "cord",
+      "tier": "hard",
+      "labeled_fields": [
+        "subtotal",
+        "discount_amount",
+        "service_charge",
+        "tax_amount",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "cashew nuts chkn",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 64500.0
+          },
+          {
+            "description": "garlic pepper beef",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 79500.0
+          },
+          {
+            "description": "red curry beef",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 69500.0
+          },
+          {
+            "description": "phad thai",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 64500.0
+          },
+          {
+            "description": "steamed rice",
+            "quantity": 4.0,
+            "unit_price": null,
+            "amount": 47600.0
+          }
+        ],
+        "subtotal": 325600.0,
+        "discount_amount": 0.0,
+        "service_charge": 17908.0,
+        "tax_amount": 34351.0,
+        "total_amount": 377859.0
+      }
+    },
+    {
+      "id": "cord_025",
+      "image": "images/cord_025.jpg",
+      "subset": "cord",
+      "tier": "hard",
+      "labeled_fields": [
+        "subtotal",
+        "discount_amount",
+        "service_charge",
+        "tax_amount",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "PKT AYAM",
+            "quantity": null,
+            "unit_price": null,
+            "amount": 33000.0
+          },
+          {
+            "description": "GULAI OTAK",
+            "quantity": null,
+            "unit_price": null,
+            "amount": 23000.0
+          }
+        ],
+        "subtotal": 56000.0,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": 5600.0,
+        "total_amount": 61600.0
+      }
+    },
+    {
+      "id": "cord_026",
+      "image": "images/cord_026.jpg",
+      "subset": "cord",
+      "tier": "hard",
+      "labeled_fields": [
+        "subtotal",
+        "discount_amount",
+        "service_charge",
+        "tax_amount",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "SAMGYOPSAL",
+            "quantity": 2.0,
+            "unit_price": null,
+            "amount": 194000.0
+          },
+          {
+            "description": "SUL LUNG TANG",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 75000.0
+          },
+          {
+            "description": "MAKOLI",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 100000.0
+          }
+        ],
+        "subtotal": 369000.0,
+        "discount_amount": 0.0,
+        "service_charge": 18450.0,
+        "tax_amount": 38745.0,
+        "total_amount": 426195.0
+      }
+    },
+    {
+      "id": "cord_027",
+      "image": "images/cord_027.jpg",
+      "subset": "cord",
+      "tier": "hard",
+      "labeled_fields": [
+        "subtotal",
+        "discount_amount",
+        "service_charge",
+        "tax_amount",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "COLD OCHA",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 10909.0
+          },
+          {
+            "description": "BCA PROMO",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 54455.0
+          },
+          {
+            "description": "SKEWERED SHUMAI",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 12727.0
+          },
+          {
+            "description": "SKEWERED TOFU ROLL",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 12727.0
+          },
+          {
+            "description": "EBI TEMPURA",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 13636.0
+          },
+          {
+            "description": "KITSUNE UDON (KIDS)",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 28182.0
+          }
+        ],
+        "subtotal": 132636.0,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": 13264.0,
+        "total_amount": 145900.0
+      }
+    },
+    {
+      "id": "cord_028",
+      "image": "images/cord_028.jpg",
+      "subset": "cord",
+      "tier": "hard",
+      "labeled_fields": [
+        "subtotal",
+        "discount_amount",
+        "service_charge",
+        "tax_amount",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "Kupon 3",
+            "quantity": null,
+            "unit_price": null,
+            "amount": 28636.0
+          }
+        ],
+        "subtotal": 28636.0,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": 2864.0,
+        "total_amount": 31500.0
+      }
+    },
+    {
+      "id": "cord_029",
+      "image": "images/cord_029.jpg",
+      "subset": "cord",
+      "tier": "hard",
+      "labeled_fields": [
+        "subtotal",
+        "discount_amount",
+        "service_charge",
+        "tax_amount",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "Ash Chick Sambal Matah",
+            "quantity": 5.0,
+            "unit_price": null,
+            "amount": 75000.0
+          },
+          {
+            "description": "Jamur Goreng",
+            "quantity": 2.0,
+            "unit_price": null,
+            "amount": 10000.0
+          }
+        ],
+        "subtotal": 85000.0,
+        "discount_amount": 0.0,
+        "service_charge": 0.0,
+        "tax_amount": 8500.0,
+        "total_amount": 93500.0
+      }
+    },
+    {
+      "id": "cord_030",
+      "image": "images/cord_030.jpg",
+      "subset": "cord",
+      "tier": "hard",
+      "labeled_fields": [
+        "subtotal",
+        "discount_amount",
+        "service_charge",
+        "tax_amount",
+        "total_amount",
+        "line_items"
+      ],
+      "label": {
+        "vendor_name": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "line_items": [
+          {
+            "description": "XLB Org Pork 10x",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 78000.0
+          },
+          {
+            "description": "Sicito Babi",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 65000.0
+          },
+          {
+            "description": "Hotplate Tahu",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 58000.0
+          },
+          {
+            "description": "DF Fish Fillet Garlc",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 108000.0
+          },
+          {
+            "description": "LM Pork Belly",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 88000.0
+          },
+          {
+            "description": "Siew Mai",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 38800.0
+          },
+          {
+            "description": "Kwan Yin Cup",
+            "quantity": 5.0,
+            "unit_price": null,
+            "amount": 50000.0
+          },
+          {
+            "description": "Herbal Jelly",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 38000.0
+          },
+          {
+            "description": "Onde-Onde",
+            "quantity": 1.0,
+            "unit_price": null,
+            "amount": 38000.0
+          }
+        ],
+        "subtotal": 561800.0,
+        "discount_amount": 0.0,
+        "service_charge": 42135.0,
+        "tax_amount": 60394.0,
+        "total_amount": 664329.0
+      }
+    }
+  ]
+}
