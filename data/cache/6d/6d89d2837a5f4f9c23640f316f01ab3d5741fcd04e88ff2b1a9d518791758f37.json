@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"PKT AYAM\",\n      \"quantity\": null,\n      \"unit_price\": null,\n      \"amount\": 33000.0\n    },\n    {\n      \"description\": \"GULAI OTAK\",\n      \"quantity\": null,\n      \"unit_price\": null,\n      \"amount\": 23000.0\n    }\n  ],\n  \"subtotal\": 56000.0,\n  \"discount_amount\": 0.0,\n  \"service_charge\": 0.0,\n  \"tax_amount\": 5600.0,\n  \"total_amount\": 61600.0\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1556,
+ "completion_tokens": 192,
+ "latency_s": 10.427,
+ "model": "qwen3.5-9b-24k",
+ "created": "2026-12-17T15:55:27+00:00"
+}

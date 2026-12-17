@@ -141,7 +141,24 @@ def self_correct(
     `iterations_used` counts revision calls (accepted, rejected or failed); `stats` sums all calls.
     """
     first = single_pass(images, client, run_id)
-    best, best_violations, stats = first.data, first.validation_errors, first.stats
+    return correct_record(first.data, images, client, run_id, max_revisions, stats=first.stats)
+
+
+def correct_record(
+    record: InvoiceData,
+    images: list[bytes],
+    client: Extractor,
+    run_id: int = 0,
+    max_revisions: int = 2,
+    stats: CallStats | None = None,
+) -> ExtractionResponse:
+    """The revision loop of self_correct, starting from a given record instead of a model call.
+
+    self_correct runs it on its first extraction; eval/planted.py runs it on a record with a
+    planted error. `stats` is the cost already spent (added to the revision calls' cost).
+    """
+    best, best_violations = record, validate(record)
+    stats = CallStats() if stats is None else stats
     log: list[CorrectionStep] = []
 
     for iteration in range(1, max_revisions + 1):

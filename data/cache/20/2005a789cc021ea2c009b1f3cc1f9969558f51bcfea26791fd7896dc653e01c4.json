@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"TRAD KY TOAST CARTE\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 28182.0\n    }\n  ],\n  \"subtotal\": 28182.0,\n  \"discount_amount\": 0.0,\n  \"service_charge\": 0.0,\n  \"tax_amount\": 2818.0,\n  \"total_amount\": 31000.0\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1834,
+ "completion_tokens": 152,
+ "latency_s": 11.931,
+ "model": "qwen3.5-9b-24k",
+ "created": "2026-12-17T15:50:12+00:00"
+}

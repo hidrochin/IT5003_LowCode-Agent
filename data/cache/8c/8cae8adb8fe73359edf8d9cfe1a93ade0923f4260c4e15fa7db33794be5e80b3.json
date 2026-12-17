@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": \"삼진어묵\",\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"Goblin's Mace\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 25000.0\n    },\n    {\n      \"description\": \"Mozarella Hot Dog\",\n      \"quantity\": 2.0,\n      \"unit_price\": null,\n      \"amount\": 38000.0\n    },\n    {\n      \"description\": \"Chili Pepper Croquette\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 14000.0\n    },\n    {\n      \"description\": \"Cheese Croquette\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 14000.0\n    },\n    {\n      \"description\": \"Plastik Amook\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 0.0\n    },\n    {\n      \"description\": \"Plastik Putih Take Away\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 0.0\n    }\n  ],\n  \"subtotal\": 91000.0,\n  \"discount_amount\": 0.0,\n  \"service_charge\": 0.0,\n  \"tax_amount\": null,\n  \"total_amount\": 91000.0\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1848,
+ "completion_tokens": 385,
+ "latency_s": 14.75,
+ "model": "qwen3.5-9b-24k",
+ "created": "2026-12-17T15:53:50+00:00"
+}

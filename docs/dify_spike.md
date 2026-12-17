@@ -1,7 +1,13 @@
 # Dify file round-trip spike (Phase 1)
 
 Goal: prove a file uploaded in a Dify workflow reaches our API, and find out which of the two
-paths works. The API is still a stub: it only reports the size and SHA-256 of the file it got.
+paths works.
+
+> **Update (17 Dec):** the stub is replaced by the real API, and the full workflow is ready to
+> import: see [dify_workflow.md](dify_workflow.md). The tests below still work, but each call now
+> runs the model (10–60 s) and returns the extraction result instead of a file receipt. The
+> multipart path (Test A) was verified by running the workflow in Dify's engine; Test B has not
+> been run in the UI yet.
 
 Before you start:
 - Dify (1.21.0) is up at http://localhost and you are logged in as admin.
@@ -26,9 +32,9 @@ Test image: `data/images/cord_001.jpg`.
    - Body **form-data**: one row with key `file`, type **file**, value the variable `Start / invoice`.
 4. Add an **End** node. Its output variable `result` = `HTTP Request / body`.
 5. Click **Run**, upload `cord_001.jpg` and run it.
-6. Check the result. Success looks like `"received_via": "multipart"` with `"size_bytes"` > 0.
-   To compare the hash with the original file, run this in the repo:
-   `shasum -a 256 data/images/cord_001.jpg`.
+6. Check the result. Success is the extraction JSON: `"is_valid"`, `"confidence_score"`,
+   `"needs_review"` and the invoice under `"data"`. In the HTTP Request node's settings, raise the
+   read timeout to 300 s first (the default may be shorter than a model call).
 
 ## Test B — Custom Tool with a file URL (what the plan prefers)
 
@@ -48,8 +54,8 @@ Test image: `data/images/cord_001.jpg`.
 ## What to record (for the next session)
 
 - For each test: did it work, and the exact error if it didn't.
-- Our API's view of the request: `docker logs invoice-agent --tail 50`. It logs the file URL as Dify
-  sent it, the URL we actually fetched, and the request headers.
+- Our API's view of the request: `docker logs invoice-agent --tail 50`. It logs the upload's name
+  and size, or the file URL as Dify sent it and the URL we actually fetched.
 
 Decision rule:
 - **Test B works:** the Custom Tool becomes the integration.

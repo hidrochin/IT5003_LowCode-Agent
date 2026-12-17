@@ -291,6 +291,28 @@ def test_status_reports_label_violations(paths, capsys):
     assert "2 imported / 2 drafted / 1 reviewed / of 25" in out
 
 
+# ---------------------------------------------------------------- review / approve
+
+
+def test_review_page_stays_local_and_shows_labels(paths):
+    write_draft(paths, "vn_001", reviewed=False, notes="UNSURE: tax_amount <b>")
+    write_draft(paths, "vn_002", reviewed=True)
+    out = vd.cmd_review(paths)
+    assert out == paths.local / "review.html"
+    page = out.read_text()
+    assert 'src="images/vn_001.jpg"' in page  # relative to local/, where the page lives
+    assert "UNSURE: tax_amount &lt;b&gt;" in page  # escaped
+    assert 'class="reviewed"' in page and 'class="draft"' in page
+
+
+def test_approve_marks_reviewed(paths, capsys):
+    write_draft(paths, "vn_001", reviewed=False)
+    assert vd.cmd_approve(paths, ["vn_001"]) == 0
+    assert json.loads((paths.labels / "vn_001.json").read_text())["reviewed"] is True
+    assert vd.cmd_approve(paths, ["vn_009"]) == 1
+    assert "No draft for: vn_009" in capsys.readouterr().out
+
+
 # ---------------------------------------------------------------- merge
 
 

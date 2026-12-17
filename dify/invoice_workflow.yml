@@ -1,0 +1,528 @@
+app:
+  description: 'Upload an invoice or receipt (image or PDF). The self-correcting agent extracts
+    it and checks it with 5 rules; the record is then saved as auto_approved or needs_review.
+    Needs the invoice-agent API (docker compose up -d in the lowcode_agent repo).'
+  icon: 🧾
+  icon_background: '#E4FBCC'
+  mode: workflow
+  name: Invoice extraction
+  use_icon_as_answer_icon: false
+dependencies: []
+kind: app
+version: 0.7.0
+workflow:
+  conversation_variables: []
+  environment_variables: []
+  features:
+    file_upload:
+      enabled: false
+    opening_statement: ''
+    retriever_resource:
+      enabled: false
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions: []
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+      language: ''
+      voice: ''
+  graph:
+    edges:
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: start
+        targetType: http-request
+      id: start-source-extract-target
+      source: start
+      sourceHandle: source
+      target: extract
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: code
+      id: extract-source-parse-target
+      source: extract
+      sourceHandle: source
+      target: parse
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: if-else
+      id: parse-source-route-target
+      source: parse
+      sourceHandle: source
+      target: route
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: http-request
+      id: route-true-save_review-target
+      source: route
+      sourceHandle: 'true'
+      target: save_review
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: http-request
+      id: route-false-save_auto-target
+      source: route
+      sourceHandle: 'false'
+      target: save_auto
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: variable-aggregator
+      id: save_review-source-merge-target
+      source: save_review
+      sourceHandle: source
+      target: merge
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: variable-aggregator
+      id: save_auto-source-merge-target
+      source: save_auto
+      sourceHandle: source
+      target: merge
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: variable-aggregator
+        targetType: code
+      id: merge-source-saved-target
+      source: merge
+      sourceHandle: source
+      target: saved
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: end
+      id: saved-source-end-target
+      source: saved
+      sourceHandle: source
+      target: end
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    nodes:
+    # ---- 1. Start: one invoice file (image or PDF)
+    - data:
+        desc: Upload one invoice or receipt (JPG, PNG, WebP or PDF)
+        selected: false
+        title: Start
+        type: start
+        variables:
+        - allowed_file_extensions: []
+          allowed_file_types:
+          - image
+          - document
+          allowed_file_upload_methods:
+          - local_file
+          - remote_url
+          label: Invoice (image or PDF)
+          max_length: 1
+          options: []
+          required: true
+          type: file
+          variable: invoice
+      height: 90
+      id: start
+      position:
+        x: 30
+        y: 260
+      positionAbsolute:
+        x: 30
+        y: 260
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+    # ---- 2. Call the agent: multipart upload, long read timeout (a local model takes 10-60 s)
+    - data:
+        authorization:
+          config: null
+          type: no-auth
+        body:
+          data:
+          - file:
+            - start
+            - invoice
+            id: key-value-file
+            key: file
+            type: file
+            value: ''
+          type: form-data
+        desc: Self-correcting extraction (POST /extract/upload)
+        headers: ''
+        method: post
+        params: ''
+        retry_config:
+          max_retries: 1
+          retry_enabled: false
+          retry_interval: 1000
+        selected: false
+        ssl_verify: true
+        timeout:
+          connect: 10
+          read: 300
+          write: 60
+        title: Extract invoice
+        type: http-request
+        url: http://invoice-agent:8000/extract/upload
+        variables: []
+      height: 135
+      id: extract
+      position:
+        x: 334
+        y: 260
+      positionAbsolute:
+        x: 334
+        y: 260
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+    # ---- 3. Parse the JSON response into typed variables
+    - data:
+        code: "import json\n\n\ndef main(body: str, status_code: int) -> dict:\n    if\
+          \ status_code != 200:\n        raise Exception(f\"Invoice API returned HTTP\
+          \ {status_code}: {body[:500]}\")\n    result = json.loads(body)\n    record\
+          \ = result[\"data\"]\n    # Code-node arrays are limited to 30 items; the\
+          \ full record is saved by /records.\n    record[\"line_items\"] = record[\"\
+          line_items\"][:30]\n    return {\n        \"needs_review\": bool(result[\"\
+          needs_review\"]),\n        \"is_valid\": bool(result[\"is_valid\"]),\n  \
+          \      \"confidence_score\": float(result[\"confidence_score\"]),\n     \
+          \   \"violations\": [v[\"message\"] for v in result[\"validation_errors\"\
+          ]][:30],\n        \"revisions\": int(result[\"iterations_used\"]),\n    \
+          \    \"record\": record,\n    }\n"
+        code_language: python3
+        desc: Read is_valid, confidence_score, needs_review and the record
+        outputs:
+          confidence_score:
+            children: null
+            type: number
+          is_valid:
+            children: null
+            type: boolean
+          needs_review:
+            children: null
+            type: boolean
+          record:
+            children: null
+            type: object
+          revisions:
+            children: null
+            type: number
+          violations:
+            children: null
+            type: array[string]
+        selected: false
+        title: Parse result
+        type: code
+        variables:
+        - value_selector:
+          - extract
+          - body
+          value_type: string
+          variable: body
+        - value_selector:
+          - extract
+          - status_code
+          value_type: number
+          variable: status_code
+      height: 54
+      id: parse
+      position:
+        x: 638
+        y: 260
+      positionAbsolute:
+        x: 638
+        y: 260
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+    # ---- 4. Route: IF needs_review -> human review, ELSE -> auto-approve
+    - data:
+        cases:
+        - case_id: 'true'
+          conditions:
+          - comparison_operator: is
+            id: 6f1d2a7e-3b0c-4f5e-9a51-8c2d7e4b1a90
+            value: true
+            varType: boolean
+            variable_selector:
+            - parse
+            - needs_review
+          id: 'true'
+          logical_operator: and
+        desc: needs_review = NOT (is_valid AND confidence_score >= 0.8)
+        selected: false
+        title: Needs review?
+        type: if-else
+      height: 126
+      id: route
+      position:
+        x: 942
+        y: 260
+      positionAbsolute:
+        x: 942
+        y: 260
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+    # ---- 5a. Save for human review
+    - data:
+        authorization:
+          config: null
+          type: no-auth
+        body:
+          data:
+          - id: key-value-review
+            key: ''
+            type: text
+            value: '{"status": "needs_review", "note": "Dify run {{#sys.workflow_run_id#}}",
+              "result": {{#extract.body#}}}'
+          type: json
+        desc: POST /records with status needs_review
+        headers: ''
+        method: post
+        params: ''
+        retry_config:
+          max_retries: 1
+          retry_enabled: false
+          retry_interval: 1000
+        selected: false
+        ssl_verify: true
+        timeout:
+          connect: 10
+          read: 30
+          write: 30
+        title: Save for review
+        type: http-request
+        url: http://invoice-agent:8000/records
+        variables: []
+      height: 135
+      id: save_review
+      position:
+        x: 1246
+        y: 180
+      positionAbsolute:
+        x: 1246
+        y: 180
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+    # ---- 5b. Save as auto-approved
+    - data:
+        authorization:
+          config: null
+          type: no-auth
+        body:
+          data:
+          - id: key-value-auto
+            key: ''
+            type: text
+            value: '{"status": "auto_approved", "note": "Dify run {{#sys.workflow_run_id#}}",
+              "result": {{#extract.body#}}}'
+          type: json
+        desc: POST /records with status auto_approved
+        headers: ''
+        method: post
+        params: ''
+        retry_config:
+          max_retries: 1
+          retry_enabled: false
+          retry_interval: 1000
+        selected: false
+        ssl_verify: true
+        timeout:
+          connect: 10
+          read: 30
+          write: 30
+        title: Save as approved
+        type: http-request
+        url: http://invoice-agent:8000/records
+        variables: []
+      height: 135
+      id: save_auto
+      position:
+        x: 1246
+        y: 380
+      positionAbsolute:
+        x: 1246
+        y: 380
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+    # ---- 6. Join the two branches
+    - data:
+        desc: Response of whichever save ran
+        output_type: string
+        selected: false
+        title: Saved response
+        type: variable-aggregator
+        variables:
+        - - save_review
+          - body
+        - - save_auto
+          - body
+      height: 130
+      id: merge
+      position:
+        x: 1550
+        y: 260
+      positionAbsolute:
+        x: 1550
+        y: 260
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+    # ---- 7. Read the stored record id and status
+    - data:
+        code: "import json\n\n\ndef main(saved: str) -> dict:\n    stored = json.loads(saved)\n\
+          \    if \"id\" not in stored:\n        raise Exception(f\"Records API error:\
+          \ {saved[:500]}\")\n    return {\"record_id\": stored[\"id\"], \"status\"\
+          : stored[\"status\"]}\n"
+        code_language: python3
+        desc: Read the stored record id and status
+        outputs:
+          record_id:
+            children: null
+            type: number
+          status:
+            children: null
+            type: string
+        selected: false
+        title: Read saved record
+        type: code
+        variables:
+        - value_selector:
+          - merge
+          - output
+          value_type: string
+          variable: saved
+      height: 54
+      id: saved
+      position:
+        x: 1854
+        y: 260
+      positionAbsolute:
+        x: 1854
+        y: 260
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+    # ---- 8. Outputs
+    - data:
+        desc: ''
+        outputs:
+        - value_selector:
+          - saved
+          - status
+          value_type: string
+          variable: status
+        - value_selector:
+          - saved
+          - record_id
+          value_type: number
+          variable: record_id
+        - value_selector:
+          - parse
+          - needs_review
+          value_type: boolean
+          variable: needs_review
+        - value_selector:
+          - parse
+          - is_valid
+          value_type: boolean
+          variable: is_valid
+        - value_selector:
+          - parse
+          - confidence_score
+          value_type: number
+          variable: confidence_score
+        - value_selector:
+          - parse
+          - violations
+          value_type: array[string]
+          variable: violations
+        - value_selector:
+          - parse
+          - revisions
+          value_type: number
+          variable: revisions
+        - value_selector:
+          - parse
+          - record
+          value_type: object
+          variable: record
+        selected: false
+        title: End
+        type: end
+      height: 270
+      id: end
+      position:
+        x: 2158
+        y: 260
+      positionAbsolute:
+        x: 2158
+        y: 260
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+    viewport:
+      x: 0
+      y: 0
+      zoom: 0.6

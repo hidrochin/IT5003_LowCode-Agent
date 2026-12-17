@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"EGG TART\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 13000.0\n    },\n    {\n      \"description\": \"CHOCO CUSTARD PASTRY\",\n      \"quantity\": 2.0,\n      \"unit_price\": null,\n      \"amount\": 24000.0\n    },\n    {\n      \"description\": \"REDBEAN BREAD\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 9000.0\n    }\n  ],\n  \"subtotal\": 46000.0,\n  \"discount_amount\": 0.0,\n  \"service_charge\": 0.0,\n  \"tax_amount\": null,\n  \"total_amount\": 46000.0\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1564,
+ "completion_tokens": 243,
+ "latency_s": 11.765,
+ "model": "qwen3.5-9b-24k",
+ "created": "2026-12-17T15:42:54+00:00"
+}

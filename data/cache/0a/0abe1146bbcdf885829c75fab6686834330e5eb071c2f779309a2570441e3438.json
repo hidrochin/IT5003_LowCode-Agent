@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"COLD OCHA\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 10909.0\n    },\n    {\n      \"description\": \"BCA PROMO\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 54455.0\n    },\n    {\n      \"description\": \"-ABURA UDON SPICY\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 0.0\n    },\n    {\n      \"description\": \"-KAKE UDON\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 0.0\n    },\n    {\n      \"description\": \"SKEWERED SHUMAI\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 12727.0\n    },\n    {\n      \"description\": \"SKEWERED TOFU ROLL\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 12727.0\n    },\n    {\n      \"description\": \"EBI TEMPURA\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 13636.0\n    },\n    {\n      \"description\": \"KITSUNE UDON (KIDS)\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 28182.0\n    }\n  ],\n  \"subtotal\": 132636.0,\n  \"discount_amount\": 0.0,\n  \"service_charge\": 0.0,\n  \"tax_amount\": 13264.0,\n  \"total_amount\": 145900.0\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1859,
+ "completion_tokens": 492,
+ "latency_s": 15.663,
+ "model": "qwen3.5-9b-24k",
+ "created": "2026-12-17T15:57:03+00:00"
+}

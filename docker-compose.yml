@@ -11,6 +11,11 @@ services:
       # Inside the container, Ollama on the Mac is host.docker.internal, not localhost.
       # When .env points at Gemini, set AGENT_BASE_URL to the Gemini URL (or remove this line).
       BASE_URL: ${AGENT_BASE_URL:-http://host.docker.internal:11434/v1}
+      # Route to review unless is_valid and confidence_score >= this.
+      REVIEW_THRESHOLD: ${REVIEW_THRESHOLD:-0.8}
+      # Records sink and API response cache live under ./data/records (gitignored) via the volume.
+      RECORDS_DB: data/records/records.db
+      API_CACHE_DIR: data/records/cache
     ports:
       - "8000:8000"
     volumes:

@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"SAMGYOPSAL\",\n      \"quantity\": 2.0,\n      \"unit_price\": null,\n      \"amount\": 194000.0\n    },\n    {\n      \"description\": \"SUL LUNG TANG\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 75000.0\n    },\n    {\n      \"description\": \"MAKOLI\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 100000.0\n    }\n  ],\n  \"subtotal\": 369000.0,\n  \"discount_amount\": 0.0,\n  \"service_charge\": 18450.0,\n  \"tax_amount\": 38745.0,\n  \"total_amount\": 426195.0\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 2200,
+ "completion_tokens": 255,
+ "latency_s": 15.32,
+ "model": "qwen3.5-9b-24k",
+ "created": "2026-12-17T15:56:14+00:00"
+}

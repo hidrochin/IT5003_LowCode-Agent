@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"XLB Org Pork 10x\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 78000.0\n    },\n    {\n      \"description\": \"Sicito Babi\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 65000.0\n    },\n    {\n      \"description\": \"Hotplate Tahu\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 58000.0\n    },\n    {\n      \"description\": \"DF Fish Fillet Garlic\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 108000.0\n    },\n    {\n      \"description\": \"LM Pork Belly\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 88000.0\n    },\n    {\n      \"description\": \"Siew Mai\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 38800.0\n    },\n    {\n      \"description\": \"Kwan Yin Cup\",\n      \"quantity\": 5.0,\n      \"unit_price\": null,\n      \"amount\": 50000.0\n    },\n    {\n      \"description\": \"Herbal Jelly\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 38000.0\n    },\n    {\n      \"description\": \"Onde-Onde\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 38000.0\n    }\n  ],\n  \"subtotal\": 561800.0,\n  \"discount_amount\": 0.0,\n  \"service_charge\": 42135.0,\n  \"tax_amount\": 60394.0,\n  \"total_amount\": 664329.0\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 2234,
+ "completion_tokens": 543,
+ "latency_s": 19.397,
+ "model": "qwen3.5-9b-24k",
+ "created": "2026-12-17T15:58:49+00:00"
+}

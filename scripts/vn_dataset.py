@@ -8,6 +8,8 @@ Usage:
     uv run python scripts/vn_dataset.py prelabel [--ids vn_001 ...] [--model gemma4-12b-32k]
                                                  [--force] [--allow-cloud]
     uv run python scripts/vn_dataset.py status
+    uv run python scripts/vn_dataset.py review       # -> data/local/review.html
+    uv run python scripts/vn_dataset.py approve vn_001 [...]
     uv run python scripts/vn_dataset.py merge
 
 `--data-dir DIR` (before the subcommand, default data/) moves every path, e.g. for tests.
@@ -399,7 +401,11 @@ def cmd_prelabel(
 
 
 def _fmt_money(x: float | None) -> str:
-    return "null" if x is None else f"{x:,.0f}".replace(",", ".")
+    if x is None:
+        return "null"
+    if x != int(x):  # e.g. USD export invoices: keep the cents (VN style: 1.234,56)
+        return f"{x:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
+    return f"{x:,.0f}".replace(",", ".")
 
 
 # ---------------------------------------------------------------- status
@@ -436,6 +442,89 @@ def cmd_status(paths: Paths) -> int:
           f"/ of {EXPECTED_VN}")
     print("Rule violations are advisory: fix typos, but keep printed values even if the "
           "printed arithmetic is wrong (say so in notes).")
+    return 0
+
+
+# ---------------------------------------------------------------- review / approve
+
+
+def _h(x: object) -> str:
+    import html
+
+    return "—" if x is None else html.escape(str(x))
+
+
+def cmd_review(paths: Paths) -> Path:
+    """Write <local>/review.html: each draft's image beside its label, notes and violations.
+
+    The page stays under data/local/ (gitignored) because it shows vn images and values.
+    """
+    from src.validator import validate
+
+    cards = []
+    for p in _drafts(paths):
+        try:
+            d = _load_draft(p)
+            label = InvoiceData.model_validate(d.get("label", {}))
+        except Exception as e:  # same tolerance as status
+            cards.append(f'<section><h2>{_h(p.stem)}</h2><p class="bad">INVALID DRAFT: {_h(e)}</p></section>')
+            continue
+        image = os.path.relpath(paths.data / d.get("image", ""), paths.local)
+        media = (f'<iframe src="{_h(image)}"></iframe>' if image.endswith(".pdf")
+                 else f'<a href="{_h(image)}" target="_blank"><img src="{_h(image)}"></a>')
+        fields = d.get("labeled_fields", ALL_LABELED_FIELDS)
+        rows = "".join(
+            f"<tr><th>{f}</th><td>{_h(getattr(label, f))}</td>"
+            f"<td>{'' if f in fields else 'not scored'}</td></tr>"
+            for f in SCALAR_FIELDS)
+        items = "".join(
+            f"<tr><td>{i}</td><td>{_h(it.description)}</td><td>{_h(it.quantity)}</td>"
+            f"<td>{_h(it.unit_price)}</td><td>{_h(it.amount)}</td></tr>"
+            for i, it in enumerate(label.line_items, 1))
+        notes = d.get("notes") or ""
+        violations = "".join(f"<li>{_h(v.rule)}: {_h(v.message)}</li>" for v in validate(label))
+        state = "reviewed" if d.get("reviewed") is True else "draft"
+        flag = " bad" if notes.startswith("UNUSABLE") else (" warn" if "UNSURE" in notes else "")
+        cards.append(
+            f'<section class="{state}"><h2>{_h(p.stem)} <small>{state} · tier {_h(d.get("tier"))}</small></h2>'
+            f'<div class="row"><div class="media">{media}</div><div class="data">'
+            f'<p class="notes{flag}">{_h(notes) if notes else "(no notes)"}</p>'
+            f'<table>{rows}</table>'
+            f'<table class="items"><tr><th>#</th><th>description</th><th>qty</th><th>unit</th><th>amount</th></tr>{items}</table>'
+            f'{f"<ul class=viol>{violations}</ul>" if violations else ""}'
+            f'</div></div></section>')
+    page = f"""<!doctype html><meta charset="utf-8"><title>VN label review</title>
+<style>
+body{{font:14px system-ui,sans-serif;margin:16px;background:#fafafa;color:#222}}
+section{{background:#fff;border:1px solid #ddd;border-radius:8px;padding:12px;margin:0 0 16px}}
+section.reviewed{{border-left:6px solid #2a8}} h2{{margin:0 0 8px;font-size:16px}} small{{color:#777;font-weight:normal}}
+.row{{display:flex;gap:16px;flex-wrap:wrap}} .media{{flex:1 1 420px}} .data{{flex:1 1 420px;min-width:0}}
+img{{max-width:100%;border:1px solid #ccc}} iframe{{width:100%;height:80vh}}
+table{{border-collapse:collapse;width:100%;margin:0 0 8px}} td,th{{border:1px solid #e3e3e3;padding:3px 6px;text-align:left;vertical-align:top}}
+.notes{{white-space:pre-wrap;background:#f3f3f3;padding:6px}} .warn{{background:#fff4d6}} .bad{{background:#fde2e2}} .viol{{color:#a33}}
+</style>
+<h1>VN label review</h1>
+<p>Check each label against its image. To accept: <code>uv run python scripts/vn_dataset.py approve vn_001 ...</code>
+then <code>merge</code>. To fix a value, edit <code>data/local/vn_labels/vn_XXX.json</code> and re-run <code>review</code>.</p>
+{"".join(cards)}"""
+    out = paths.local / "review.html"
+    out.write_text(page, encoding="utf-8")
+    print(f"Wrote {out}")
+    return out
+
+
+def cmd_approve(paths: Paths, ids: list[str]) -> int:
+    """Set "reviewed": true on the given drafts (after a human has checked them)."""
+    missing = [i for i in ids if not (paths.labels / f"{i}.json").is_file()]
+    if missing:
+        print(f"No draft for: {', '.join(missing)}")
+        return 1
+    for i in ids:
+        p = paths.labels / f"{i}.json"
+        d = _load_draft(p)
+        d["reviewed"] = True
+        _write_json(p, d)
+        print(f"{i}: reviewed")
     return 0
 
 
@@ -534,6 +623,11 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("status", help="one line per draft, with rule violations of the label")
 
+    sub.add_parser("review", help="write local/review.html: images beside their labels")
+
+    p = sub.add_parser("approve", help='mark drafts "reviewed": true after checking them')
+    p.add_argument("ids", nargs="+", help="e.g. vn_001 vn_002")
+
     sub.add_parser("merge", help="write reviewed drafts into local/ground_truth_vn.json")
 
     args = parser.parse_args(argv)
@@ -544,6 +638,11 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_prelabel(paths, args.ids, args.model, args.force, args.allow_cloud)
     if args.cmd == "status":
         return cmd_status(paths)
+    if args.cmd == "review":
+        cmd_review(paths)
+        return 0
+    if args.cmd == "approve":
+        return cmd_approve(paths, args.ids)
     return cmd_merge(paths)
 
 

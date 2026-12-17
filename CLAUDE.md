@@ -27,7 +27,7 @@ the workflow.
 6 Report/slides — 8–15 Jan.
 **Minimum deliverable:** Phases 1–4 + report, even if the Dify workflow isn't reached.
 
-## Current status (handoff, 16 Dec 2026)
+## Current status (handoff, 17 Dec 2026)
 
 **Done (committed):**
 - Core modules: validator, LLM client + cache, prompts v1, agent loop, metrics, and the
@@ -47,28 +47,34 @@ the workflow.
   - descriptions 84%: the model "corrects" misspellings on the receipt;
   - line-item count 87%: it adds extra zero-price modifier lines, e.g. "-ABURA UDON".
 - **Consequence:** CORD can only show "no harm". Any gain has to come from the VN subset.
-  Discuss with the team lead how to frame this. Options:
-  - pick harder VN invoices (handwritten, poor photos, long);
-  - add a controlled planted-error experiment as a secondary result. The agent already did a
-    6-receipt version (12/12 repaired, nothing else changed); its script is not in the repo.
-  - a weaker model setting.
-  - Don't tune prompts on the eval set. A "skip zero-price modifier lines" prompt rule was
-    proposed and deliberately not applied; decide before freezing prompt v1.
 
-**Waiting on the user:**
-1. **25 VN invoices from the internet.** Workflow: put them in `data/local/inbox/` →
-   `vn_dataset.py import` → `prelabel` → hand-correct → `merge` (see docs/vn_labeling.md).
-   **The repo is PUBLIC.** All VN data stays under the gitignored `data/local/`: images, labels,
-   vn ground truth, and the vn response cache. Never commit it.
-2. **Dify spike:** the user runs Test A (HTTP Request multipart) and Test B (Custom Tool + file
-   URL) from [docs/dify_spike.md](docs/dify_spike.md). Then read `docker logs invoice-agent` and
-   pick the integration path.
+**Decisions (17 Dec; the team lead delegated all decisions to the user):** prompt v1 is frozen
+as is (no modifier-line rule); the planted-error experiment is a secondary result; VN favours
+harder, Vietnamese-language invoices; Claude corrects VN pre-labels from the images (public
+Google images only) and the user checks them (`vn_dataset.py review` / `approve`).
 
-**Next for Claude:**
-- After the spike, build the real `src/api.py`: `/extract` (upload + URL) calling `self_correct`,
-  and `/records` as a CSV/SQLite sink.
-- Then the Dify workflow, then the Gemini run once a key exists (only public data goes to the
-  cloud).
+**Done 17 Dec (uncommitted at time of writing):**
+- Real API ([src/api.py](src/api.py), [src/records.py](src/records.py)): `/extract/upload`,
+  `/extract` (URL), `/records` (SQLite `data/records/`, gitignored), `/records.csv`,
+  `PATCH /records/{id}`. Verified live through Dify's SSRF proxy.
+- Dify workflow DSL [dify/invoice_workflow.yml](dify/invoice_workflow.yml) (DSL 0.7.0, HTTP
+  Request multipart path), validated and run in Dify's engine; import steps in
+  [docs/dify_workflow.md](docs/dify_workflow.md). Supersedes the manual spike.
+- `src/agent.py`: loop factored into `correct_record()`; `self_correct` byte-identical (cache hits).
+- Planted-error experiment [eval/planted.py](eval/planted.py): CORD, 90 trials, 90/90 repaired,
+  0 consistent-but-wrong, 1 collateral (a null unit_price filled), regression 0. Best case
+  (clear images, single error). `results/20261217-224130_planted_qwen3.5-9b-24k/`.
+- VN: 10 imported (vn_001–010) and Claude-corrected; vn_008/009 are unusable templates (leave
+  unapproved). Of 8 usable, 6 are English USD export invoices — remaining ~17 should be
+  Vietnamese-language. Search engines block scripted downloads, so the user downloads into
+  `data/raw/invoices/`; then copy to `data/local/inbox/` → import → prelabel → correct.
+  **The repo is PUBLIC.** All VN data stays under the gitignored `data/local/`.
+
+**Waiting on the user:** import the DSL in Dify and run it in the UI; check/approve vn_001–010;
+download ~17–20 more Vietnamese invoices.
+
+**Next for Claude:** VN batch 2 → freeze dataset → full A/B on VN (3 runs) + planted on VN →
+then the Gemini run once a key exists (only public data goes to the cloud) → report.
 
 ## Core principles
 

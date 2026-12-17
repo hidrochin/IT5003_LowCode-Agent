@@ -30,6 +30,8 @@ uv run python scripts/vn_dataset.py import      # -> data/local/images/vn_XXX.jp
 uv run python scripts/vn_dataset.py prelabel    # -> data/local/vn_labels/vn_XXX.json (~10-20 s each)
 # 2. Open each vn_XXX.json beside its image, fix every field, then set "reviewed": true
 uv run python scripts/vn_dataset.py status      # progress + rule violations of your labels
+uv run python scripts/vn_dataset.py review      # data/local/review.html: image beside label, notes
+uv run python scripts/vn_dataset.py approve vn_001 vn_002   # same as setting "reviewed": true
 uv run python scripts/vn_dataset.py merge       # reviewed drafts -> data/local/ground_truth_vn.json
 uv run python scripts/build_dataset.py check    # must say OK
 ```

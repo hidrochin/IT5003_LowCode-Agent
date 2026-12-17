@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"TWIST DONUT\",\n      \"quantity\": 2.0,\n      \"unit_price\": null,\n      \"amount\": 18000.0\n    },\n    {\n      \"description\": \"BANANA DONUT\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 11000.0\n    },\n    {\n      \"description\": \"CREAMCHEESE BREAD\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 13000.0\n    },\n    {\n      \"description\": \"FRANKFRUT SAUSAGE ROLL\",\n      \"quantity\": 1.0,\n      \"unit_price\": null,\n      \"amount\": 12000.0\n    }\n  ],\n  \"subtotal\": 54000.0,\n  \"discount_amount\": 0.0,\n  \"service_charge\": 0.0,\n  \"tax_amount\": null,\n  \"total_amount\": 54000.0\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1681,
+ "completion_tokens": 293,
+ "latency_s": 13.019,
+ "model": "qwen3.5-9b-24k",
+ "created": "2026-12-17T15:48:21+00:00"
+}

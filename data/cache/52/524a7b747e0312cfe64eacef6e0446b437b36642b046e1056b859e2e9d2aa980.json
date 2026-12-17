@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": \"XXI café\",\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"Lemon Tea (L)\",\n      \"quantity\": 1.0,\n      \"unit_price\": 25000.0,\n      \"amount\": 25000.0\n    },\n    {\n      \"description\": \"Caramel Small\",\n      \"quantity\": 1.0,\n      \"unit_price\": 38000.0,\n      \"amount\": 38000.0\n    }\n  ],\n  \"subtotal\": null,\n  \"discount_amount\": 0.0,\n  \"service_charge\": 0.0,\n  \"tax_amount\": null,\n  \"total_amount\": 63000.0\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 960,
+ "completion_tokens": 201,
+ "latency_s": 7.51,
+ "model": "qwen3.5-9b-24k",
+ "created": "2026-12-17T15:44:04+00:00"
+}
