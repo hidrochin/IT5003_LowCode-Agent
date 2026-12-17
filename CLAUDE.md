@@ -27,15 +27,15 @@ the workflow.
 6 Report/slides — 8–15 Jan.
 **Minimum deliverable:** Phases 1–4 + report, even if the Dify workflow isn't reached.
 
-## Current status (handoff, 17 Dec 2026)
+## Current status (handoff, 18 Dec 2026)
 
 **Done (committed):**
 - Core modules: validator, LLM client + cache, prompts v1, agent loop, metrics, and the
-  evaluation CLI. 270+ tests pass.
+  evaluation CLI. 333 tests pass (17 Dec).
 - CORD subset: 30 records, built and checked.
 - VN tooling, ready for data: `scripts/vn_dataset.py` and [docs/vn_labeling.md](docs/vn_labeling.md).
 - Dify 1.21.0 runs at http://localhost (from `~/Desktop/dify/docker`) and the user has an admin
-  account. The stub API container `invoice-agent` is reachable through Dify's SSRF proxy.
+  account. The API container `invoice-agent` is reachable through Dify's SSRF proxy.
 
 **First benchmark:** CORD × 3 runs, qwen3.5-9b-24k, prompt v1, at
 `results/20261216-004450_qwen3.5-9b-24k/` (gitignored; rerun with
@@ -53,7 +53,7 @@ as is (no modifier-line rule); the planted-error experiment is a secondary resul
 harder, Vietnamese-language invoices; Claude corrects VN pre-labels from the images (public
 Google images only) and the user checks them (`vn_dataset.py review` / `approve`).
 
-**Done 17 Dec (uncommitted at time of writing):**
+**Done 17 Dec (committed in e075c8a):**
 - Real API ([src/api.py](src/api.py), [src/records.py](src/records.py)): `/extract/upload`,
   `/extract` (URL), `/records` (SQLite `data/records/`, gitignored), `/records.csv`,
   `PATCH /records/{id}`. Verified live through Dify's SSRF proxy.
@@ -70,11 +70,68 @@ Google images only) and the user checks them (`vn_dataset.py review` / `approve`
   `data/raw/invoices/`; then copy to `data/local/inbox/` → import → prelabel → correct.
   **The repo is PUBLIC.** All VN data stays under the gitignored `data/local/`.
 
-**Waiting on the user:** import the DSL in Dify and run it in the UI; check/approve vn_001–010;
-download ~17–20 more Vietnamese invoices.
+**Update, late 17 Dec:** invalid templates deleted (vn_008, vn_009, vn_013; their import-map
+entries remain so re-downloads are skipped). VN now 11 usable: vn_001–007, 010, 011, 012, 014.
+The user checked vn_001–010; **vn_011/012/014 were approved provisionally by Claude** (user's final
+check pending). User's own receipt photos go in `data/local/inbox_own/` (private: never to the
+cloud); the user allowed Claude to read them for labeling. Preliminary VN A/B (8 invoices): the
+loop triggers (4/8); vn_002 prices per 100 pcs, so rule 3 flags a correct document and the
+revision makes two amounts consistent-but-wrong — keep as a case study, don't tune the rule.
 
-**Next for Claude:** VN batch 2 → freeze dataset → full A/B on VN (3 runs) + planted on VN →
-then the Gemini run once a key exists (only public data goes to the cloud) → report.
+**VN results, 11 invoices (17 Dec, qwen3.5-9b-24k, prompt v1; preliminary — dataset not frozen):**
+- A/B × 3 runs (`results/20261217-233420_qwen3.5-9b-24k/`; runs identical): invalid 45.5% →
+  27.3% (15/33 → 9/33; math 12 → 9, date-format 3 → 0); field accuracy 71.9% → 71.5% (−0.4 pp);
+  critical fields 66.7% both. Corrected 3 keys (vn_010 unit_price), regressed 6 (vn_002
+  line amounts, per-100 pricing); regression on unflagged fields 0. Loop triggered on 15/33;
+  revisions accepted 9, rejected 9 (vn_014: 5 violations, revision rejected). Cost +0.55 calls,
+  +1,021 tokens, +5.9 s per record. **Reading:** the loop makes records rule-consistent but barely
+  more correct; most VN errors (vendor, number, date, descriptions) are rule-invisible.
+- Planted on VN (`results/20261217-234021_planted_qwen3.5-9b-24k/`): only 6 of 11 first passes
+  are clean, so 12 trials: repaired 9/12, consistent-but-wrong 1/12 (vn_012 subtotal ×10),
+  unresolved 2/12, regression 1/109. Harder than CORD (90/90 repaired).
+
+**Dify, 17 Dec:** the workflow is imported in Studio as **Invoice Extraction Agent**, published,
+and was run end to end over Dify's Service API (cord_001 → `auto_approved`, 10.7 s; one VN invoice
+→ `needs_review`, then `PATCH` → `reviewed`); see docs/dify_workflow.md. Not yet clicked through
+in the browser UI by the user; spike Test B (Custom Tool + file URL) never run in the UI.
+
+**Report (18 Dec, draft skeleton, paused by the user — resume later):** `report/report.tex` +
+`report/chapters/*.tex` + `report/refs.bib`, built with `tectonic report/report.tex` (
+44 pages, 59 placeholders, builds without errors). All numbers come from `uv run python report/make_tables.py [label=]dir ...`
+→ `report/generated/` (tracked, since `results/` is gitignored); the text quotes them with
+`\res{key}`, and a missing key renders as an orange `\pending` box. Default inputs are the CORD A/B
+and CORD planted dirs; the frozen VN run must be passed instead of the CORD-only A/B dir (label
+`qwen`), so `qwen_vn_*` tables fill in. `\finaldrafttrue` in report.tex makes any leftover
+placeholder a build error. Report to-dos:
+- Ch. 4 VN subset text: the user allowed Claude to read their own receipts too, so the
+  "only public web images were shown to Claude" placeholder must be rewritten; VN composition,
+  count, hash; VN interpretation, case studies (vn_002 per-100 pricing = consistent-but-wrong;
+  aggregate wording only, no values); E2 on VN.
+- Ch. 5 Dify: replace the "interactive verification pending" box with the 17 Dec Service-API
+  run; screenshots still needed (list in the chapter).
+- Remaining build warnings: a few underfull boxes in generated tables / verbatim (cosmetic); an
+  unapplied fix was to end generated tabulars with `%` and wrap `\resulttable` in `\par\noindent`.
+- bib entries carry `TODO verify` notes (printed) until checked; title-page names are pending.
+
+**Pooled result dirs (CORD + VN, 41 records, all from cache, 18 Dec 00:04):** A/B
+`results/20261218-000447_qwen3.5-9b-24k/`, planted `results/20261218-000448_planted_qwen3.5-9b-24k/`.
+These are the inputs for the report once VN is frozen (rerun both then):
+`uv run python report/make_tables.py qwen=results/<ab_dir> qwenpl=results/<planted_dir>`.
+`report/` is **not committed yet** (the user paused the report on 18 Dec); it is on disk only.
+
+**Waiting on the user (final check):**
+1. Labels: review vn_011/012/014 (provisionally approved by Claude) and glance over all VN labels
+   — `uv run python scripts/vn_dataset.py review` → open `data/local/review.html`.
+2. Dify UI: open **Invoice Extraction Agent** in Studio → Run → upload `data/images/cord_001.jpg`;
+   check the 9 nodes draw correctly and the Publish → Run App page works (docs/dify_workflow.md).
+3. Decide: Dify's Logs page still holds the vn_002 test run (extracted VN values, local only).
+   Delete it before any screenshot/demo of the Logs page, or keep it.
+4. Add more Vietnamese invoices (`data/raw/invoices/`) + own receipts (`data/local/inbox_own/`).
+
+**Next for Claude:** VN batch 2 (import → prelabel → Claude-correct → user approves → merge) →
+freeze dataset → rerun `uv run python -m eval.evaluate --runs 3` and
+`uv run python -m eval.planted --subset all --seed 0` → report tables + resume the report →
+Gemini run once a key exists (only public data goes to the cloud; never `inbox_own`).
 
 ## Core principles
 
@@ -144,6 +201,8 @@ eval/
   metrics.py            # accuracy, critical-field, correction-success, regression, invalid, cost
   evaluate.py           # A/B benchmark CLI, one command
 tests/                  # pytest: validator, agent loop (fake LLM), normalization, metrics
+report/                 # thesis report (LaTeX): report.tex, chapters/, refs.bib, make_tables.py,
+                        #   generated/ (tables + \res values from results/*/summary.json)
 ```
 
 ## Schema and rules
@@ -197,6 +256,8 @@ uv run pytest                             # tests
 uv run python -m eval.evaluate            # A/B benchmark (one command)
 uv run uvicorn src.api:app --reload       # API locally
 tectonic "Fast-Track Internship Project Plan.tex"   # rebuild the plan PDF
+uv run python report/make_tables.py       # report tables from results/ (dirs as args)
+tectonic report/report.tex                # build the report PDF
 ```
 
 ## Dify integration notes

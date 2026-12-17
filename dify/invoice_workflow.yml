@@ -5,7 +5,7 @@ app:
   icon: 🧾
   icon_background: '#E4FBCC'
   mode: workflow
-  name: Invoice extraction
+  name: Invoice Extraction Agent
   use_icon_as_answer_icon: false
 dependencies: []
 kind: app

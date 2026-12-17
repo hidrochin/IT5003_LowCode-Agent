@@ -36,14 +36,30 @@ edit.
    docker exec docker-api-1 curl -s -x http://ssrf_proxy:3128 http://invoice-agent:8000/health
    ```
 
-## 1. Import the workflow
+## 0. Quick check: the app is already in Studio
+
+On 17 Dec the agent imported this file into your workspace, published it, and ran it end to end
+through Dify's Service API. So you don't need to import anything:
+
+1. Open http://localhost → **Studio** → click the app **Invoice Extraction Agent** (🧾).
+2. The editor shows 9 nodes, left to right (see the diagram above). Click any node to see its
+   settings.
+3. Click **Run** (top right), upload `data/images/cord_001.jpg` → **Start Run**, and wait about
+   10–20 s. The expected result is in step 2 below.
+
+Steps 1 and 3 below are the from-scratch path, for another machine or after deleting the app.
+The app has no API key yet; step 4 shows how to create one.
+
+## 1. Import the workflow (from scratch)
 
 1. Open http://localhost → **Studio** (top bar).
 2. Click **Import DSL file** (in the "Create App" card on the left, under *Create from Blank* /
    *Create from Template*).
 3. Drag in `dify/invoice_workflow.yml` from this repo (or click to browse to it) → **Create**.
-4. The editor opens with 9 nodes from left to right. If Dify shows a version warning, click
-   **Confirm**: the file is written for DSL version 0.7.0, the version Dify 1.21.0 uses.
+   The app is named **Invoice Extraction Agent**. If one with that name already exists, delete
+   the old one first, or you will have two.
+4. The editor opens with 9 nodes from left to right. The file uses DSL version 0.7.0, the version
+   Dify 1.21.0 uses, so there should be no version warning. If one appears, click **Confirm**.
 
 Nothing needs to be configured: there is no model, key or plugin inside the workflow. The model
 lives in our API.
@@ -52,8 +68,9 @@ lives in our API.
 
 1. Click **Run** (top right; the ▷ "Test Run" button).
 2. In **Invoice (image or PDF)**, upload `data/images/cord_001.jpg` → **Start Run**.
-3. Wait 10–60 s (the first call to a local model is the slowest). The run panel shows each node
-   turning green. The **Result** tab should look like:
+3. Wait 10–60 s (the first call to a local model is the slowest; `cord_001.jpg` may come back
+   at once because the API caches answers). The run panel shows each node turning green. The
+   **Result** tab should look like this (`record_id` counts up with each run):
    ```json
    {"status": "auto_approved", "record_id": 1, "needs_review": false, "is_valid": true,
     "confidence_score": 1.0, "violations": [], "revisions": 0, "record": {...}}
@@ -161,7 +178,20 @@ multipart upload needs no file URL handling and works the same on every Dify set
 
 ## How the DSL file was checked
 
-Against the Dify 1.21.0 code in the running `docker-api-1` container:
+End to end, the same way a user does it (17 Dec 2026):
+- imported with the service behind Studio's *Import DSL file* (status `completed`, DSL 0.7.0, no
+  warnings), published, and given a Service API key;
+- run over real HTTP from the Mac: `POST http://localhost/v1/files/upload`, then
+  `POST http://localhost/v1/workflows/run` in blocking mode, through Dify's nginx, its worker and
+  the SSRF proxy to `invoice-agent`;
+  - `cord_001.jpg`: run succeeded in 10.7 s with all 8 steps green, `auto_approved`,
+    confidence 1.0, 1 model call. The stored note had the real workflow run id;
+  - a Vietnamese invoice from the local set: run succeeded in 14.1 s, went to `needs_review`
+    (rule `subtotal_sum`), 3 model calls (one revision accepted, one rejected). `PATCH` then
+    marked it `reviewed`.
+- the test rows and the test API key were deleted afterwards.
+
+Earlier checks, against the Dify 1.21.0 code in the running `docker-api-1` container:
 - DSL version `0.7.0` = `CURRENT_APP_DSL_VERSION`, so the import status is "completed" with no
   warning;
 - each node's data validates against its Dify entity class (StartNodeData, HttpRequestNodeData,
