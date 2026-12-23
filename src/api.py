@@ -369,6 +369,8 @@ def review_record(record_id: int, body: RecordPatch, store: StoreDep) -> StoredR
 
 from src.routers import checks  # noqa: E402  (routers import src.deps, not this module)
 from src.routers import query  # noqa: E402
+from src.routers import dashboard  # noqa: E402
 
 app.include_router(checks.router)
 app.include_router(query.router)
+app.include_router(dashboard.router)
