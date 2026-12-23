@@ -179,8 +179,9 @@ Gemini run once a key exists (only public data goes to the cloud; never `inbox_o
     074ed6e synthetic samples + ops simulation. Not pushed.
   - **3R done:** report Ch. 4 VN text with final numbers (49 pages, 33 placeholders, 9 of them in
     the empty PoC chapter "5b"). VN composition verified: 7 Vietnamese-language (vn_001, 010,
-    012, 016–019), 11 English export invoices. Open user question: PoC as its own chapter
-    (recommended, renumber to Ch. 6) or merged into Ch. 5. `report/report.pdf` is not tracked.
+    012, 016–019), 11 English export invoices. **User decided: the PoC is its own chapter**
+    (`report/chapters/05b_poc.tex`, rendered as Ch. 6 "Production Proof of Concept").
+    `report/report.pdf` is not tracked.
   - **3B done:** `dify/samples/make_ops_samples.py` (20 fictitious VN VAT invoices "… DEMO",
     marked SAMPLE; labels in `eval/ops_scenarios.json`), `scripts/ops_simulate.py`,
     `docs/ops_simulation.md`. Dry run of 11 invoices covered all 4 paths; already shows escaped
