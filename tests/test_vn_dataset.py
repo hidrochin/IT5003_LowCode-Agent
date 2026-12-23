@@ -288,7 +288,7 @@ def test_status_reports_label_violations(paths, capsys):
     out = capsys.readouterr().out
     assert "vn_001  draft" in out and "grand_total" in out
     assert "vn_002  reviewed" in out and "consistent" in out
-    assert "2 imported / 2 drafted / 1 reviewed / of 25" in out
+    assert "2 imported / 2 drafted / 1 reviewed / of 18" in out
 
 
 # ---------------------------------------------------------------- review / approve

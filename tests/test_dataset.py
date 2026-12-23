@@ -98,7 +98,7 @@ def test_check_passes_on_both_files_and_warns_on_vn_count(data, capsys):
     assert bd.check() == 0
     out = capsys.readouterr().out
     assert "ground_truth.json + data/local/ground_truth_vn.json: 2 records" in out
-    assert "vn subset has 1 records (expected 25)" in out
+    assert "vn subset has 1 records (expected 18)" in out
     assert "is labeled but its value is null" not in out  # must-be-null is fine on vn
 
 

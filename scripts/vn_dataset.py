@@ -77,7 +77,7 @@ from eval.dataset import (  # noqa: E402
 )
 from src.schema import SCALAR_FIELDS, GroundTruth, GroundTruthRecord, InvoiceData  # noqa: E402
 
-EXPECTED_VN = 25
+EXPECTED_VN = 18  # frozen 23 Dec 2026 (planned 25; user accepted 18)
 MAX_SIDE = 1600
 JPEG_QUALITY = 90
 DEFAULT_PRELABEL_MODEL = "gemma4-12b-32k"

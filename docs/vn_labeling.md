@@ -60,13 +60,13 @@ document is fine.
 |---|---|
 | money (all amounts) | Plain number, no separators or currency: `1.250.000đ` -> `1250000` |
 | `invoice_date` | ISO `YYYY-MM-DD`. Printed dates are **day-first**: `03/04/2026` -> `2026-04-03` |
-| `vendor_name` | As printed in the header (store / company name), with diacritics |
+| `vendor_name` | As printed in the header (store / company name), with diacritics; if the name line is blank or masked, the seller's name from the logo or stamp |
 | `invoice_number` | As printed (`Số HĐ`, `Số:`, `No.`), keep letters and leading zeros |
 | `discount_amount` | Total discount as a **positive** number (`-5.000` -> `5000`); `0` if none |
 | `service_charge` | Service fee / other added charge; `0` if none |
 | `tax_amount` | VAT / thuế GTGT; `null` if not printed |
 | `subtotal` | Printed sum before discount/service/tax (`Cộng tiền hàng`, `Tạm tính`); `null` if not printed |
-| `total_amount` | Grand total payable (`Tổng cộng`, `Tổng thanh toán`), **not** cash given (`Tiền khách đưa`) or change (`Tiền thừa`) |
+| `total_amount` | Grand total payable (`Tổng cộng`, `Tổng thanh toán`), **not** cash given (`Tiền khách đưa`) or change (`Tiền thừa`), and **not** a balance due after an advance payment (the invoice value is the total) |
 
 **Leave a field null only if it is not printed; null is scored as must-be-null.** A model that
 invents an invoice number on a receipt that prints none is marked wrong, and so is one that
