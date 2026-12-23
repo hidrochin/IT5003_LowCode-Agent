@@ -313,8 +313,10 @@ def test_records_bare_record_and_plain_extraction_response(make_client):
     rec = client.post("/records", json={"record": make_invoice().model_dump()}).json()
     assert rec["status"] == "needs_review"  # no result -> default is review
     assert rec["extraction"] is None
-    # A plain ExtractionResponse (no needs_review/status) gets its status from the threshold
-    plain = {"data": make_invoice().model_dump(), "is_valid": True, "confidence_score": 1.0,
+    # A plain ExtractionResponse (no needs_review/status) gets its status from the threshold.
+    # Another invoice number: the same one would be flagged as a duplicate of the first record.
+    plain = {"data": make_invoice(invoice_number="HD-002").model_dump(), "is_valid": True,
+             "confidence_score": 1.0,
              "iterations_used": 0, "validation_errors": []}
     assert client.post("/records", json={"result": plain}).json()["status"] == "auto_approved"
 

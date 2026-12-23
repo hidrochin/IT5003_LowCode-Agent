@@ -8,37 +8,43 @@ uses; this module only moves bytes in and JSON out. Two ways to send the invoice
 Configuration (environment / .env):
 - BASE_URL, API_KEY, MODEL_NAME, REASONING_EFFORT: the model endpoint (see src/llm.py).
 - REVIEW_THRESHOLD (0.8): a record needs review unless is_valid and confidence >= threshold.
+- APPROVAL_THRESHOLD (20000000): a total at or above it needs a manager's approval (src/business.py).
 - RECORDS_DB (data/records/records.db): SQLite file of the records sink.
 - API_CACHE_DIR (data/records/cache): response cache for API calls; empty disables it. Kept apart
   from the tracked evaluation cache (data/cache) because uploads may be private invoices.
 - DIFY_FILES_BASE (http://nginx:80): where Dify file URLs are fetched from (see _rewrite).
 - PUBLIC_BASE_URL (http://invoice-agent:8000): the server URL advertised in /openapi.json.
 - MAX_UPLOAD_MB (20): larger files are rejected with 413.
+
+Further endpoints live in routers under src/routers/ and are included at the bottom of this file
+(business checks and statistics: src/routers/checks.py). Dependencies shared with the routers are
+in src/deps.py.
 """
 
-import json
 import logging
 import os
-from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Any, Literal
 from urllib.parse import unquote, urlsplit, urlunsplit
 
 import httpx
-from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from src import business
 from src.agent import Extractor, self_correct
-from src.llm import (
-    PROJECT_ROOT,
-    ExtractionError,
-    LLMClient,
-    LLMConfig,
-    images_from_bytes,
+from src.deps import (  # noqa: F401  (get_extractor/get_store: re-exported for tests)
+    ExtractorDep,
+    StoreDep,
+    get_extractor,
+    get_store,
+    json_or_none,
+    review_threshold,
 )
-from src.records import RecordStore, Status, StoredRecord
+from src.llm import ExtractionError, images_from_bytes
+from src.records import Status, StoredRecord, merged_record
 from src.schema import ExtractionResponse, InvoiceData
 
 log = logging.getLogger("uvicorn.error")
@@ -65,41 +71,8 @@ DIFY_FILES_BASE = os.getenv("DIFY_FILES_BASE", "http://nginx:80")
 FETCH_TIMEOUT_S = 30
 
 
-def _env_path(name: str, default: str) -> Path | None:
-    value = os.getenv(name, default).strip()
-    if not value:
-        return None
-    path = Path(value)
-    return path if path.is_absolute() else PROJECT_ROOT / path
-
-
-def review_threshold() -> float:
-    return float(os.getenv("REVIEW_THRESHOLD", "0.8"))
-
-
 def max_upload_bytes() -> int:
     return int(float(os.getenv("MAX_UPLOAD_MB", "20")) * 1024 * 1024)
-
-
-# ---------------------------------------------------------------- dependencies
-
-
-@lru_cache(maxsize=1)
-def get_extractor() -> Extractor:
-    """The model client, built once from the environment (overridden in tests)."""
-    return LLMClient(
-        LLMConfig.from_env(), cache_dir=_env_path("API_CACHE_DIR", "data/records/cache")
-    )
-
-
-@lru_cache(maxsize=1)
-def get_store() -> RecordStore:
-    """The records sink (overridden in tests)."""
-    return RecordStore(_env_path("RECORDS_DB", "data/records/records.db"))
-
-
-ExtractorDep = Annotated[Extractor, Depends(get_extractor)]
-StoreDep = Annotated[RecordStore, Depends(get_store)]
 
 
 # ---------------------------------------------------------------- models
@@ -128,28 +101,14 @@ class ExtractResult(ExtractionResponse):
     source: str | None = Field(None, description="File name or URL the invoice came from")
 
 
-def _json_or_none(value: Any) -> Any:
-    """Dify's Custom Tool form sends object parameters as JSON text and unset ones as "":
-    accept both alongside real JSON objects."""
-    if isinstance(value, str):
-        text = value.strip()
-        if not text:
-            return None
-        if text[0] in "{[":
-            try:
-                return json.loads(text)
-            except json.JSONDecodeError:
-                return value  # let field validation report it
-    return value
-
-
 class RecordIn(BaseModel):
     """A record to store: the full extraction result (`result`) or just the invoice (`record`)."""
 
     status: Status | None = Field(
         None,
-        description="auto_approved | needs_review | reviewed. If omitted, taken from "
-        "result.status, else needs_review.",
+        description="auto_approved | needs_review | pending_approval | reviewed | rejected. If "
+        "omitted: routed from the result's validation and the business checks, else "
+        "needs_review for a bare record.",
     )
     result: ExtractResult | ExtractionResponse | None = Field(
         None, description="The JSON returned by /extract or /extract/upload"
@@ -159,7 +118,7 @@ class RecordIn(BaseModel):
     note: str | None = None
 
     _parse_json = field_validator("status", "result", "record", mode="before")(
-        lambda v: _json_or_none(v)
+        lambda v: json_or_none(v)
     )
 
     @model_validator(mode="after")
@@ -170,17 +129,34 @@ class RecordIn(BaseModel):
 
 
 class RecordPatch(BaseModel):
-    """A human review: set the status (default reviewed) and optionally correct fields."""
+    """A human review step: an action, optional field corrections, who did it and why."""
 
-    status: Status = "reviewed"
+    action: Literal["approve", "reject", "edit"] | None = Field(
+        None,
+        description="approve: reviewed, or pending_approval while a manager's approval is still "
+        "needed (a pending_approval record approved again becomes reviewed); reject: rejected; "
+        "edit: change fields only, keep the status. Default approve, unless `status` is sent.",
+    )
+    status: Status | None = Field(
+        None, description="Set this status directly instead of an action (an override)"
+    )
     fields: dict[str, Any] | None = Field(
         None,
-        description="Invoice fields to replace, e.g. {\"total_amount\": 120000}; rules are "
-        "re-checked after the change",
+        description="Invoice fields to replace, e.g. {\"total_amount\": 120000}; rules and "
+        "business checks are re-checked after the change",
     )
+    actor: str | None = Field(None, description="Who did it, e.g. a reviewer's name or email")
     note: str | None = None
 
-    _parse_json = field_validator("fields", mode="before")(lambda v: _json_or_none(v))
+    _parse_json = field_validator("action", "status", "fields", mode="before")(
+        lambda v: json_or_none(v)
+    )
+
+    @model_validator(mode="after")
+    def _action_or_status(self):
+        if self.action is not None and self.status is not None:
+            raise ValueError("Send either `action` or `status`, not both")
+        return self
 
 
 # ---------------------------------------------------------------- extraction
@@ -282,24 +258,28 @@ async def extract(ref: FileRef, client: ExtractorDep) -> ExtractResult:
     operation_id="save_record",
     summary="Store an extracted invoice",
     description="Records sink. Send the extraction result as `result` (or a bare invoice as "
-    "`record`) with a `status`: auto_approved, needs_review or reviewed. Rules are re-checked "
-    "on the stored record. Returns the stored record with its `id`.",
+    "`record`). Rules and business checks (duplicate, high amount, future date, new vendor) run "
+    "on the stored record; without a `status`, a result is routed to auto_approved, "
+    "needs_review or pending_approval. Returns the stored record with its `id`.",
 )
 def create_record(body: RecordIn, store: StoreDep) -> StoredRecord:
     result = body.result
+    record = result.data if result is not None else body.record
+    flags = business.check(record, store.list())
     if result is not None:
-        record, extraction = result.data, result.model_dump()
-        if isinstance(result, ExtractResult):
-            default_status = result.status
-        else:
-            ok = result.is_valid and result.confidence_score >= review_threshold()
-            default_status = "auto_approved" if ok else "needs_review"
+        extraction = result.model_dump()
+        # Routed from the stored record's own validation, so the status matches its is_valid
+        default_status = business.route_invoice(record, flags, review_threshold())
     else:
-        record, extraction, default_status = body.record, None, "needs_review"
+        extraction, default_status = None, "needs_review"
     status = body.status or default_status
     source = body.source or (getattr(result, "source", None) if result else None)
-    stored = store.insert(record, status, source=source, note=body.note, extraction=extraction)
-    log.info("stored record %d status=%s", stored.id, stored.status)
+    stored = store.insert(
+        record, status, source=source, note=body.note, extraction=extraction,
+        business_flags=flags,
+    )
+    log.info("stored record %d status=%s flags=%s", stored.id, stored.status,
+             [f.code for f in flags])
     return stored
 
 
@@ -350,15 +330,43 @@ def get_record(record_id: int, store: StoreDep) -> StoredRecord:
     response_model=StoredRecord,
     operation_id="review_record",
     summary="Review a stored invoice",
-    description="Human review step: sets the status (default `reviewed`) and optionally "
-    "replaces invoice fields, e.g. {\"fields\": {\"total_amount\": 120000}}. Rules are "
-    "re-checked after the change.",
+    description="Human review step: `action` approve (default), reject or edit, optional field "
+    "corrections, e.g. {\"fields\": {\"total_amount\": 120000}}, and the `actor`. Rules and "
+    "business checks are re-checked after a change. Approving a record that needs a manager's "
+    "approval (high amount) moves it to pending_approval; approving that makes it reviewed. "
+    "Every call is appended to the record's review_log.",
 )
 def review_record(record_id: int, body: RecordPatch, store: StoreDep) -> StoredRecord:
+    current = store.get(record_id)
+    if current is None:
+        raise HTTPException(404, f"Record {record_id} not found")
     try:
-        rec = store.update(record_id, status=body.status, note=body.note, fields=body.fields)
+        record = merged_record(current.record, body.fields) if body.fields else current.record
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
-    if rec is None:
-        raise HTTPException(404, f"Record {record_id} not found")
+    flags = (
+        business.check(record, store.list(), exclude_id=record_id)
+        if body.fields else current.business_flags
+    )
+    if body.status is not None:
+        action, status = "set_status", body.status
+    else:
+        action = body.action or "approve"
+        status = {
+            "approve": business.status_after_approve(current.status, flags),
+            "reject": "rejected",
+            "edit": current.status,
+        }[action]
+    rec = store.update(
+        record_id, status=status, note=body.note, fields=body.fields,
+        business_flags=flags if body.fields else None, actor=body.actor, action=action,
+    )
+    log.info("record %d: %s by %s -> %s", record_id, action, body.actor, rec.status)
     return rec
+
+
+# ---------------------------------------------------------------- routers
+
+from src.routers import checks  # noqa: E402  (routers import src.deps, not this module)
+
+app.include_router(checks.router)
