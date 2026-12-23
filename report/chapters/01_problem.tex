@@ -1,0 +1,114 @@
+% ============================ CHAPTER 1 ============================
+\chapter{Problem Statement and Business Motivation}
+\label{ch:problem}
+
+\section{Context: invoice processing as an operational bottleneck}
+
+Every purchase a company makes leaves a document behind: a supplier's VAT invoice, a
+restaurant bill, a supermarket receipt attached to an expense claim. Before any of it can be
+paid, reimbursed, booked or audited, someone has to copy the vendor, the invoice number, the
+date, the items and the amounts into an accounting system or a spreadsheet. The work is
+repetitive and error-prone, and its errors are expensive later: a mistyped total becomes a
+reconciliation problem at month end.
+
+In Vietnam the documents vary widely. A business deals with formal VAT invoices (\emph{hóa đơn
+giá trị gia tăng}), printed and electronic invoices from many providers, thermal-paper retail
+receipts and handwritten bills, nearly all in Vietnamese with diacritics, thousand separators
+written as dots (\code{1.250.000}~VND) and day-first dates (\code{15/12/2026}).
+\pending{Optional: one or two sentences, with a source, on invoice volumes or e-invoicing
+practice in Vietnam, or on the host company's own document flow; leave out if no reliable source
+is available.}
+
+Template-based OCR systems handle one layout well and break on the next. Multimodal LLMs change
+this: one model can read any layout from the image and return structured JSON. What they do not
+provide is a way to know when they are wrong.
+
+\section{The problem: silent errors in LLM extraction}
+
+An LLM that misreads \code{126.000} as \code{216.000} returns a perfectly well-formed number. A
+model may skip a line item, add one that is not on the page, take the cash tendered for the
+total, or invent an invoice number on a receipt that prints none. Nothing in the output signals
+the mistake, so a pipeline that trusts it moves wrong figures into the books.
+
+Invoices have a useful property, though: their numbers are \emph{redundant}. Each line amount
+should equal quantity times unit price, the line amounts should add up to the subtotal, and the
+subtotal, discount, service charge and tax should add up to the total. A record that breaks one
+of these identities is certainly wrong somewhere (or the document itself is inconsistent), and
+the identity points at the fields involved. This project uses that redundancy as a cheap,
+deterministic error detector and as feedback for a targeted second look by the model.
+
+The opposite does not hold, and the whole report is written with this in mind: \textbf{a record
+that satisfies every rule is consistent, not necessarily correct.} A wrong vendor name, a
+misread invoice number or a wrong but well-formed date break no arithmetic rule and are never
+flagged. And a revision that restores arithmetic consistency may do so by changing a field that
+was right. Regression is therefore measured, not assumed to be zero.
+
+\section{Assigned topic and positioning}
+
+The assigned internship topic is \emph{Xây dựng hệ thống Low-code AI Agent Platform hỗ trợ tự
+động hóa vận hành doanh nghiệp} (building a low-code AI agent platform that supports the
+automation of business operations). Building a low-code platform from scratch is neither
+feasible in the time available nor useful: mature open-source platforms exist. The project
+therefore \textbf{reuses} Dify \citep{dify} as the low-code platform, unmodified, and contributes
+(i) an AI agent that performs a business task reliably enough to automate, and (ii) the
+operational workflow that puts it to work, with automatic routing to a records store or to
+human review. The fast-track project plan, agreed with the team lead on 16 December 2026, fixes
+this scope; this report follows its structure.
+
+\section{Research question and hypothesis}
+
+\textbf{Research question.} When does deterministic, rule-guided correction improve the
+reliability of multimodal invoice extraction over a single pass, and at what additional cost in
+model calls, tokens and latency?
+
+\textbf{Hypothesis.} Rule-guided correction reduces math- and format-invalid outputs and
+improves accuracy on arithmetic-linked fields (line items, subtotal, total), at a bounded cost
+increase confined to the records that fail validation.
+
+\textbf{Expected limitation, stated in advance.} Errors that violate no rule (a misread invoice
+number, a wrong but valid date, a wrong vendor) are never flagged and therefore never corrected.
+Little or no gain is expected on those fields.
+
+\textbf{Stance on outcomes.} A well-measured negative or conditional result is a valid outcome.
+The evaluation reports regression as a first-class metric and states plainly where the method
+could not be tested.
+
+\section{Contributions}
+
+\begin{enumerate}
+\item \textbf{A rule-guided self-correcting extraction agent} (Chapter~\ref{ch:design}): five
+  zero-token validation rules, a revision loop that sends back only the flagged fields, and
+  guardrails enforced in code (only flagged fields are taken from a revision; a revision is
+  accepted only if violations strictly decrease and no flagged value is nulled).
+\item \textbf{A reproducible evaluation harness} (Chapter~\ref{ch:eval}): one command runs the
+  single-pass and self-correcting arms over the frozen dataset for three runs, with normalized
+  field matching, paired correction and regression rates, and cached model responses so every
+  table can be rebuilt without new model calls.
+\item \textbf{A controlled planted-error experiment} that measures, with exact ground truth,
+  whether the loop repairs an arithmetic error once one is present, and whether it ever produces
+  a consistent-but-wrong record.
+\item \textbf{An evaluation dataset}: 30 CORD-v2 receipts mapped to a unified invoice schema,
+  and a Vietnamese subset of \res{data/vn/records} invoices (planned 25) labeled field by
+  field: \res{data/vn/lang/vi} Vietnamese-language invoices and \res{data/vn/lang/en}
+  English-language export invoices of Vietnamese trade.
+\item \textbf{An operational Dify workflow} (Chapter~\ref{ch:dify}): upload, extract, route by
+  validation outcome, store as \code{auto\_approved} or \code{needs\_review}, with a review step
+  that re-checks the rules after a human correction.
+\end{enumerate}
+
+\section{Scope}
+
+In scope: one document type (invoices and receipts), one correction method, one frozen dataset,
+one Dify workflow. Out of scope by design: changes to Dify's source code or plugins,
+fine-tuning, multi-document workflows, access control, and production hardening. Optional
+extensions (an LLM-reflection ablation, Google Sheets export, a second model) were deferred
+until the core deliverables are complete.
+
+\section{Structure of the report}
+
+Chapter~\ref{ch:background} reviews low-code AI platforms, document understanding and LLM
+self-correction. Chapter~\ref{ch:design} describes the architecture and the agent.
+Chapter~\ref{ch:eval} presents the dataset, the metrics and the results.
+Chapter~\ref{ch:dify} describes the Dify workflow. Chapter~\ref{ch:limits} discusses
+limitations and future work, and Chapter~\ref{ch:conclusion} concludes. The appendix lists the
+prompts, the result provenance and the commands that reproduce every table.

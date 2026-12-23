@@ -1,0 +1,48 @@
+% ============================ ABSTRACT ============================
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+Businesses still copy invoice and receipt data into accounting systems by hand. Multimodal large
+language models (LLMs) can read these documents directly, but their errors are silent: a
+misread amount looks exactly like a correct one. This report describes a \emph{rule-guided
+self-correcting extraction agent} for invoices and receipts, mainly Vietnamese, and its use as
+an operational workflow on the open-source low-code platform Dify. The agent extracts a
+structured record with a vision LLM, checks it with five deterministic rules (a mandatory
+positive total, an ISO date, line-item arithmetic, the subtotal sum and the grand total), and
+asks the model to revise \emph{only} the fields that break a rule, at most twice, keeping a
+revision only if the number of violations strictly decreases. The same Python code serves a
+reproducible A/B benchmark (single pass versus self-correction) and a FastAPI service that a
+Dify workflow calls to route each record either to a records store or to human review.
+
+The evaluation is designed to measure harm as well as benefit: field accuracy, critical-field
+accuracy, correction success, \textbf{regression} (fields that were right and became wrong),
+invalid-output rate and cost. On a 30-receipt CORD-v2 subset with a local
+\res{qwen/meta/model} model at temperature~0 over \res{qwen/cord/runs} runs, every first
+extraction already satisfied all five rules, so the loop never ran: field accuracy was
+\res{qwen/cord/sp/fieldacc} in both arms, with no regression and no extra cost. CORD therefore
+shows only that the loop does no harm. The remaining errors (item descriptions at
+\res{qwen/cord/sp/field/line_items.description}, line-item count at
+\res{qwen/cord/sp/field/line_items.count}) are invisible to the rules by construction. In a
+controlled best-case experiment that planted one arithmetic error into each of
+\res{qwenpl/subset/cord/n} clean CORD extractions, the loop restored the planted value in
+\res{qwenpl/subset/cord/repaired/frac} trials with one revision call each, and never produced a
+record that was consistent but wrong; one trial showed how a rule that flags a whole list lets a
+revision change a field nobody asked about. On the primary subset of \res{qwen/vn/records}
+Vietnamese invoices (fewer than the 25 planned), the loop triggered on
+\res{qwen/vn/sc/loop/triggered} of the documents and reduced the share that break a rule from
+\res{qwen/vn/sp/invalid} to \res{qwen/vn/sc/invalid}, at \res{qwen/vn/sc/calls} model calls per
+document instead of one; but field accuracy changed by only \res{qwen/vn/delta/fieldacc}
+(\res{qwen/vn/sc/fieldacc}) and critical-field accuracy not at all
+(\res{qwen/vn/sc/critacc}). Most Vietnamese errors (vendor, invoice number, date, and amounts
+read at the wrong number scale) are invisible to the rules, every regression came from a
+revision that overwrote printed values to satisfy a rule, and planted errors were repaired less
+often than on CORD (\res{qwenpl/subset/vn/repaired/frac}, one of them made consistent around
+the wrong value). Rule validation is thus a sound routing signal, not evidence of correctness.
+\pending{Gemini Flash results, if run.}
+% TODO(wave 3): update the workflow sentence below once the PoC chapter (business checks, human
+% review forms, dashboard, AP assistant) is written.
+The workflow runs in Dify~1.21.0 through an HTTP Request node, with the routing rule
+\code{needs\_review} = not(\code{is\_valid} and \code{confidence\_score} $\ge 0.8$).
+
+\textbf{Keywords:} document information extraction, multimodal LLM, self-correction,
+deterministic validation, low-code platform, Dify, Vietnamese invoices.

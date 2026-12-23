@@ -1,0 +1,50 @@
+You previously extracted this JSON from the attached invoice/receipt image:
+
+{
+  "vendor_name": null,
+  "invoice_number": null,
+  "invoice_date": null,
+  "line_items": [
+    {
+      "description": "SAMGYOPSAL",
+      "quantity": 2.0,
+      "unit_price": null,
+      "amount": 149000.0
+    },
+    {
+      "description": "SUL LUNG TANG",
+      "quantity": 1.0,
+      "unit_price": null,
+      "amount": 75000.0
+    },
+    {
+      "description": "MAKOLI",
+      "quantity": 1.0,
+      "unit_price": null,
+      "amount": 100000.0
+    }
+  ],
+  "subtotal": 369000.0,
+  "discount_amount": 0.0,
+  "service_charge": 18450.0,
+  "tax_amount": 38745.0,
+  "total_amount": 426195.0
+}
+
+Automatic consistency checks found these problems:
+
+1. Sum of the 3 line item amounts is 324000, but subtotal is 369000.
+   Fields to check: subtotal, line_items
+
+Fix them:
+1. Look at the image again, at exactly the fields listed above, and read those values
+   carefully.
+2. Change ONLY the listed fields. Copy every other field exactly as it is in the JSON above.
+3. If the printed document itself is inconsistent (the printed numbers really do not add
+   up), keep the printed values. Never invent or adjust numbers just to make the arithmetic
+   work.
+4. Follow the same conventions as before: money as plain numbers with no separators or
+   currency (1.250.000 -> 1250000), dates as YYYY-MM-DD (printed dates are day-first),
+   discount_amount as a positive number, null for anything not printed.
+
+Return the full corrected JSON object, with no explanation.

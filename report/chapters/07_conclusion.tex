@@ -1,0 +1,39 @@
+% ============================ CONCLUSION ============================
+\chapter{Conclusion}
+\label{ch:conclusion}
+
+This project built a rule-guided self-correcting extraction agent for invoices and receipts and
+put it to work in an operational workflow on the low-code platform Dify. The agent uses
+deterministic arithmetic and format rules as grounded feedback: the validator, not the model,
+decides whether a revision is needed and which fields it may change, and code-level guardrails
+keep a revision from touching anything else or from being accepted unless it reduces the number
+of violations. One code base serves both a reproducible A/B benchmark and the API behind the
+workflow, which routes each document to a records store or to human review.
+
+The evaluation was designed to detect harm as well as benefit. On \res{qwen/cord/records} CORD-v2
+receipts, the local model's first readings were always consistent, so the loop never ran: it
+caused no regression and cost nothing, but it could not show a benefit, because the model's
+remaining errors (descriptions, extra modifier lines) are invisible to arithmetic rules. In a
+controlled best-case test on CORD, the loop repaired \res{qwenpl/subset/cord/repaired/frac}
+planted arithmetic errors with one revision each and never produced a consistent-but-wrong
+record; one trial exposed a weakness of list-level targeting that a finer merge would remove.
+
+On the primary subset of \res{qwen/vn/records} Vietnamese invoices the loop did trigger
+(\res{qwen/vn/sc/loop/triggered} of the documents) and made records more consistent: the share
+that break a rule fell from \res{qwen/vn/sp/invalid} to \res{qwen/vn/sc/invalid}, for
+\res{qwen/vn/sc/calls} model calls per document on average. It did not make them more correct:
+field accuracy changed by \res{qwen/vn/delta/fieldacc}, critical-field accuracy by
+\res{qwen/vn/delta/critacc}, \res{qwen/vn/paired/correction/frac} wrong keys were corrected and
+\res{qwen/vn/paired/regression/frac} right keys were broken, all by one revision that overwrote
+printed amounts to satisfy a rule that the document legitimately violates. The model's dominant
+Vietnamese errors (header fields, and whole documents read at the wrong number scale) are
+consistent and therefore invisible. The answer to the research question is therefore that
+rule-guided correction improves reliability where reliability means \emph{consistency}, cheaply
+and with no harm to unflagged fields, and that its effect on \emph{correctness} is bounded by
+how many of the model's errors break a rule, which on these documents is few.
+\pending{Gemini findings, if run.}
+
+The broader lesson is that grounded self-correction is only as useful as the share of real
+errors its checks can see. Deterministic rules make the loop safe, cheap and auditable; they do
+not make a consistent record correct. A low-code workflow that approves records automatically
+should say exactly that: approval means that no inconsistency was detected.

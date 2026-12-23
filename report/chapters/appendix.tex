@@ -1,0 +1,95 @@
+% ============================ APPENDIX ============================
+\chapter{Reproducibility}
+\label{app:repro}
+
+Every number in Chapter~\ref{ch:eval} is produced by one of the commands below; the report's
+tables are generated from the result files, never typed by hand (except the manual error
+classification in Table~\ref{tab:cord-errors}).
+
+{\footnotesize
+\begin{verbatim}
+uv sync                                       # install (Python 3.12, uv)
+uv run pytest                                 # unit tests, no model needed
+uv run python -m eval.evaluate                # E1: A/B benchmark, 3 runs, all subsets
+uv run python -m eval.evaluate --subset cord  # E1 on CORD only (seconds, from the cache)
+uv run python -m eval.planted --subset cord   # E2: planted-error experiment
+uv run python -m eval.evaluate --report results/<dir>    # rebuild a summary, no calls
+uv run python report/make_tables.py [label=]results/<dir> ...  # tables for this report
+tectonic report/report.tex                    # build this report
+\end{verbatim}}
+
+Model responses are cached on disk keyed by model, prompt, schema, image, run id and sampling
+settings; the cache for CORD is part of the repository, so the CORD results above are rebuilt
+from it without any model call. Results directories contain the run configuration (model,
+endpoint host, prompt version, git commit, ground-truth hashes), every per-record result and
+the summary. Table~\ref{tab:sources} lists the result directories used in this build.
+
+\begin{table}[htbp]
+\caption{Result directories behind the tables of this build (* = the working tree had
+uncommitted changes when the run started).}
+\label{tab:sources}
+\resulttable{sources}{Result provenance table.}
+\end{table}
+
+CORD ground-truth file hash (SHA-256 prefix): \res{qwen/meta/gtsha}.
+Vietnamese ground-truth file hash (SHA-256 prefix of the frozen, private
+\code{data/local/ground\_truth\_vn.json}): \res{qwen/meta/vngtsha}.
+
+\chapter{Prompts}
+\label{app:prompts}
+
+\section{Extraction prompt (version \res{prompt/version})}
+
+\IfFileExists{generated/prompt_extraction.txt}{%
+\VerbatimInput[fontsize=\footnotesize,frame=single,rulecolor=\color{rowlt}]{generated/prompt_extraction.txt}}%
+{\pendingblock{Run make\_tables.py to export the prompt.}}
+
+\section{Revision prompt: the cord\_026 planted trial}
+
+The revision prompt is generated from the current record and its violations. Below is the exact
+prompt of the trial discussed in Section~\ref{sec:case-026} (record \res{prompt/revisionexample},
+a public CORD receipt, with the first item's amount planted as 149000). Long lines are wrapped
+for printing.
+
+\IfFileExists{generated/prompt_revision_example.txt}{%
+\VerbatimInput[fontsize=\footnotesize,frame=single,rulecolor=\color{rowlt}]{generated/prompt_revision_example.txt}}%
+{\pendingblock{Run make\_tables.py with a planted-error result directory to export the example.}}
+
+\chapter{Implementation Deviations from the Project Plan}
+\label{app:deviations}
+
+The implementation follows the fast-track plan with the deviations below; each is a deliberate
+decision, described where it matters in the report.
+
+{\small
+\begin{longtable}{@{}P{4.4cm} P{4.4cm} P{6.2cm}@{}}
+\caption{Deviations from the plan.}\label{tab:deviations}\\
+\headrow \hdr{Plan} & \hdr{Implementation} & \hdr{Reason} \\
+\midrule
+\endfirsthead
+\headrow \hdr{Plan} & \hdr{Implementation} & \hdr{Reason} \\
+\midrule
+\endhead
+Formal benchmark with Gemini Flash; local model optional for prototyping & All results so far with local \code{qwen3.5-9b-24k} & No API key yet; Gemini run pending (Section~\ref{sec:gemini}) \\
+Rule~1: mandatory fields present & Only \code{total\_amount} mandatory & Many receipts print no number or date; flagging them would push the model to invent one \\
+Rule~5: subtotal $-$ discount $+$ service $+$ tax $=$ total & Also accepted without the tax term & Tax-inclusive receipts print VAT for information only \\
+Up to 2 correction iterations & Up to 2, but stop after a rejected revision & At temperature 0 the same prompt returns the same answer \\
+Guardrail: accept if violations strictly decrease & Also reject a revision that nulls a flagged value; take only flagged fields from a revision (in code) & Rules skip missing inputs, so nulling would ``fix'' a violation \\
+Cache key: (image, prompt, model, run id) & Also schema, temperature, reasoning effort, \code{max\_tokens} & Each of these changes the response \\
+Images and labels for all 55 documents in \code{data/} & VN data only in git-ignored \code{data/local/} & The repository is public; some VN documents are real \\
+Custom Tool as the integration, HTTP Request as fallback & HTTP Request multipart in the shipped workflow; Custom Tool available & No file-URL handling needed; works on any installation \\
+Four-node workflow & Nine nodes & Parsing, two save branches, aggregation and a summary output \\
+Records sink: CSV/SQLite & SQLite with CSV export and a review endpoint & Review queue and re-validation after human edits \\
+Planted-error experiment (not in plan) & Added as a secondary result & The loop never triggered on CORD, so E1 alone could not test the mechanism \\
+\bottomrule
+\end{longtable}}
+
+\chapter{Use of AI Tools}
+\label{app:ai}
+
+\pendingblock{Statement on the use of AI assistants, as required by the university. Facts to
+cover: Claude Code was used as a coding assistant for parts of the implementation, tests and
+documentation, and for drafting this report; Claude was used to correct pre-labels of public
+Vietnamese documents (Section~\ref{sec:vn-data}); all labels were checked and approved by the
+author; the author reviewed all code and text. Adjust to the actual extent and to the
+university's required wording.}

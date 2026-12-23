@@ -1,0 +1,678 @@
+% ============================ CHAPTER 4 ============================
+\chapter{Experimental Setup and Quantitative Evaluation}
+\label{ch:eval}
+
+\section{Experiments}
+
+Three questions are evaluated:
+\begin{description}[leftmargin=1.4em,style=nextline]
+\item[E1 --- Natural A/B benchmark.] On the frozen dataset, does the self-correcting agent
+  extract more accurately than a single pass, how often does the loop trigger, and how often
+  does it break a field that was right?
+\item[E2 --- Planted-error experiment.] When an arithmetic error \emph{is} present, does the
+  loop repair it, and does it ever restore consistency with a wrong value? This controlled
+  experiment was added after E1 showed that the loop never triggers on CORD.
+\item[E3 --- Cost.] How many extra model calls, tokens and seconds does the loop add, overall
+  and per corrected record?
+\end{description}
+All numbers in this chapter are generated from the result files by
+\code{report/make\_tables.py} (Appendix~\ref{app:repro}).
+
+\section{Dataset}
+\label{sec:dataset}
+
+The plan fixed a dataset of 55 documents: 25 Vietnamese (primary subset, \code{vn}) and 30
+CORD-v2 receipts (secondary subset, \code{cord}). The dataset was frozen on 23 December 2026
+with \res{data/vn/records} Vietnamese documents and \res{qwen/cord/records} CORD receipts, i.e.\
+\res{qwen/all/records} records: fewer Vietnamese documents than planned could be collected in
+time, and the author decided to freeze the set at that size rather than delay the evaluation
+(Section~\ref{sec:vn-data}). Every record is tagged with its subset and the list of fields that
+are labeled; unlabeled fields are excluded from scoring, not counted as errors.
+
+\subsection{CORD-v2 subset}
+
+The CORD subset comes from the test split (\res{data/cord/scanned} receipts) of
+\code{naver-clova-ix/cord-v2} \citep{cordv2hf,park2019cord}, revision \res{data/cord/revision},
+license \res{data/cord/license}. \code{scripts/build\_dataset.py} maps each receipt's
+\code{gt\_parse} annotation into the schema: \code{menu.nm}, \code{cnt}, \code{unitprice} and
+\code{price} become the line items (\code{price} is the line total); \code{sub\_total} and
+\code{total} fields become subtotal, discount, service charge (service plus other service),
+tax and total. Priced sub-items that would break the item sum, and modifiers with no price or
+price zero (``Less Ice'', sugar level), are not line items in this mapping.
+
+Receipts that cannot be mapped cleanly, or whose labels contradict the validation rules, are
+excluded (Table~\ref{tab:cord-excl}), so the ground truth itself never trips a rule.
+\res{data/cord/excluded} of \res{data/cord/scanned} receipts were excluded. The remaining
+receipts are split into two tiers: \emph{easy} (at most 4 items and no discount, service
+charge or tax; \res{data/cord/eligible/easy} eligible) and \emph{hard} (at least 6 items or any
+discount, service charge or tax; \res{data/cord/eligible/hard} eligible). The first
+\res{data/cord/pertier} of each tier by original index were taken.
+
+\begin{table}[htbp]
+\caption{CORD-v2 test-split receipts excluded from the subset, by first failing check.}
+\label{tab:cord-excl}
+\resulttable{data_cord_exclusions}{Exclusion counts from data/cord/provenance.}
+\end{table}
+
+\textbf{What CORD can and cannot measure.} The public CORD release has no store information, so
+\code{vendor\_name}, \code{invoice\_number} and \code{invoice\_date} are unlabeled for every
+CORD record and critical-field accuracy on CORD reduces to total-amount accuracy. A null
+line-item field (most CORD receipts print no unit price) is also unlabeled. The consistency
+filter is a deliberate choice, so that the loop is never sent after a ``violation'' that is
+really a labeling quirk, but it has a side effect that matters for E1: every CORD receipt in the
+subset is a document whose printed numbers add up.
+
+\subsection{Vietnamese subset}
+\label{sec:vn-data}
+
+The Vietnamese subset is the primary subset: it is the target use case, and it is the only one
+where all fields, including the three critical fields, are labeled.
+
+\textbf{Sources and size.} All documents are invoice images published on public web pages
+(sample invoices, accounting-guide illustrations, trade-document examples), downloaded by the
+author. The plan also allowed the author's own receipts; none was ready in time, so the frozen
+subset contains public web images only. Of \res{data/vn/imported} images imported in two
+batches, \res{data/vn/dropped} were dropped before labeling: blank invoice templates with no
+values, a lower-resolution copy of a document already in the set, and a thumbnail too small to
+read. The subset therefore has \res{data/vn/records} documents instead of the planned 25. This
+is a limitation (Section~\ref{sec:threats}): every rate on this subset rests on a small number
+of documents, and the counts are always given with the rates.
+
+\textbf{Composition.} The subset is ``Vietnamese'' in the sense of the use case, the documents a
+Vietnamese company's accounts-payable team receives, not in the sense of the document language:
+\res{data/vn/lang/vi} documents are Vietnamese-language invoices (mostly the VAT invoice form,
+\emph{hóa đơn giá trị gia tăng}, some bilingual), and \res{data/vn/lang/en} are
+English-language commercial invoices of import/export trade with Vietnamese companies, in USD
+or VND. The two batches differed: the first was mostly English export invoices, so the second
+favoured Vietnamese-language documents. By difficulty, \res{data/vn/tier/easy} documents are
+\emph{easy} (clean, few items) and \res{data/vn/tier/hard} \emph{hard} (low resolution,
+handwriting, stamps and watermarks over the text, masked fields, many items, or amounts in a
+non-Vietnamese number format). The documents hold \res{data/vn/items} line items in total, up
+to \res{data/vn/maxitems} on one invoice.
+
+\textbf{Privacy.} The code repository is public, and some documents are real. All Vietnamese
+images, labels, ground truth and model responses therefore live only in the git-ignored
+\code{data/local/}; the import step strips photo metadata (GPS, device, timestamps) and PDF
+document metadata; pre-labeling refuses to run against anything but a local model; and the
+integrity check fails if Vietnamese data appears outside \code{data/local/}. This report gives
+only aggregate metrics for the subset and shows no Vietnamese document or extracted value.
+
+\textbf{Labeling protocol.} Each document goes through three steps:
+\begin{enumerate}
+\item \textbf{Pre-label} by a local model of a \emph{different family} from the evaluated one
+  (\code{gemma4-12b-32k} via Ollama), so that the labels do not inherit the evaluated model's
+  characteristic mistakes;
+\item \textbf{correction} of every field by Claude, an AI assistant, reading the image beside the
+  draft label and adding a note for anything unusual (masked fields, unreadable spots, printed
+  arithmetic that does not add up). The pre-labels were often wrong (amounts, dates, vendor
+  names) and some extractions failed outright, so this step rewrote many labels rather than
+  touching them up.
+  The author had also allowed Claude to read the author's own receipts, but none is in the
+  frozen subset, so only public images were shown;
+\item \textbf{checking and approval} by the human author on a side-by-side review page
+  (\code{scripts/vn\_dataset.py review} / \code{approve}); only approved drafts are merged into
+  the ground truth. All \res{data/vn/records} labels were approved by the author.
+\end{enumerate}
+The conventions are those of the extraction prompt: label what is \emph{printed}, even when
+the printed arithmetic is wrong (noted in the record); money as plain numbers; day-first dates
+in ISO form; \code{null} only for a field that is not printed. On this subset a null scalar
+label means ``not printed'' and is scored as \textbf{must be null}: a model that invents an
+invoice number on a receipt that prints none is wrong. Two conventions were decided by the
+author while labeling the second batch, and added to the labeling guide
+(\code{docs/vn\_labeling.md}): (i) when an invoice prints a balance due after an advance payment
+below the invoice value, \code{total\_amount} is the \emph{invoice value}, not the balance (the
+balance is a payment term, and the invoice value is the one that satisfies rule~5); (ii) when
+the seller's name line is blank or masked, \code{vendor\_name} is the seller's name as printed
+in the logo or stamp.
+
+This protocol is AI-assisted, and that is a threat to validity
+(Section~\ref{sec:threats}): a label error that both the pre-label model and the corrector make
+would go unnoticed unless the human check catches it, and it would be scored against the
+evaluated model. The different model family and the mandatory human approval reduce the risk;
+they do not remove it.
+
+\textbf{Freeze record.} Frozen on 23 December 2026: \res{data/vn/records} Vietnamese documents
+(ground-truth file \code{data/local/ground\_truth\_vn.json}, SHA-256 prefix
+\code{\res{qwen/meta/vngtsha}}) and \res{qwen/cord/records} CORD receipts
+(\code{data/ground\_truth.json}, \code{\res{qwen/meta/gtsha}}); both hashes are stored with
+every result. In \res{data/vn/labelinconsistent} Vietnamese document the printed numbers
+themselves break a rule: its unit prices are quoted per hundred pieces, so quantity $\times$
+unit price does not equal the printed line amount. Following the convention, the label keeps
+the printed values; the document is kept as a case study (Section~\ref{sec:e1-vn}).
+
+\section{Models and settings}
+
+\begin{table}[htbp]
+\caption{Model and run settings of the reported experiments.}
+\label{tab:settings}
+{\small
+\begin{tabularx}{\textwidth}{@{}P{4.6cm} L@{}}
+\headrow \hdr{Setting} & \hdr{Value} \\
+\midrule
+Evaluated model (E1, E2) & \code{\res{qwen/meta/model}}, served locally by Ollama (OpenAI-compatible endpoint \res{qwen/meta/host}); a 24k-context variant, since the plain tag loads with a 4k context \\
+Reasoning (``thinking'') & \res{qwen/meta/reasoning} (off): in a smoke test thinking was 2--3$\times$ slower with no accuracy gain \\
+Temperature / max output tokens & \res{qwen/meta/temperature} / \res{qwen/meta/maxtokens} \\
+Runs (E1) & \res{qwen/meta/runs}, with distinct \code{run\_id}s (0, 1, 2) \\
+Max revisions & \res{qwen/meta/maxrev} \\
+Prompt version & \res{qwen/meta/prompt} \\
+Planted experiment (E2) & seed \res{qwenpl/meta/seed}, at most \res{qwenpl/meta/perrecord} trials per record, first passes of run \res{qwenpl/meta/runid} \\
+Pre-label model (VN labels only) & \code{gemma4-12b-32k} (Ollama), never used for evaluation \\
+Final model (planned) & Gemini Flash (\code{gemini-3.8-flash} via Google's OpenAI-compatible endpoint, low thinking). \pending{Gemini run: model id confirmed with a real key, thinking level, free-tier limits met, and which documents were allowed to be sent to the cloud.} \\
+Hardware & MacBook Pro (Apple M2 Pro, 32\,GB unified memory), Ollama 0.40.25 \\
+\bottomrule
+\end{tabularx}}
+\end{table}
+
+The plan named Gemini Flash as the model for the formal benchmark and a local model as an
+optional development tool. No Gemini key was available when the dataset was frozen, so all
+results reported here use the local model; prompts frozen on it have not yet been re-checked
+on Gemini. Only public documents may be sent to the cloud API.
+
+\section{Scoring and metrics}
+\label{sec:metrics}
+
+\textbf{Normalized matching} (\code{eval/normalize.py}). A prediction is correct when it
+normalizes to the same value as the label:
+\begin{itemize}
+\item \emph{money}: currency symbols and words removed, separators parsed (a separator followed
+  by exactly three digits groups thousands), compared numerically within 0.005, so
+  \code{1.250.000 VND} equals \code{1250000}; for discount and service charge, null equals 0;
+\item \emph{dates}: converted to ISO, numeric dates always read day-first (also
+  \emph{ngày~15 tháng~12 năm~2026});
+\item \emph{text}: Unicode NFC, whitespace collapsed, case-insensitive, \textbf{diacritics
+  kept} (\emph{Cà phê} $\ne$ \emph{Ca phe});
+\item \emph{quantity}: numeric, exact.
+\end{itemize}
+A label that is null matches only a null prediction.
+
+\textbf{Line items} are aligned by order: predicted item $i$ is compared with label item $i$,
+each labeled field scored separately. A missing predicted item makes its fields wrong; extra
+predicted items affect only the separate \emph{line-item count} metric. A consequence worth
+noting: one spurious line early in the list shifts the alignment and makes every later item's
+fields wrong.
+
+\textbf{Metrics} (\code{eval/metrics.py}), each reported with its numerator and denominator:
+\begin{itemize}
+\item \emph{Field accuracy}: correct scored keys / scored keys (line-item count excluded).
+\item \emph{Critical-field accuracy}: the same over \code{invoice\_number},
+  \code{invoice\_date}, \code{total\_amount}; meaningful on \code{vn}.
+\item \emph{Line-item count accuracy}: records whose item count matches the label.
+\item \emph{Correction success}: keys wrong in the single pass and right after self-correction,
+  over keys wrong in the single pass (paired by record and run).
+\item \emph{Regression}: keys right in the single pass and wrong after self-correction, over keys
+  right in the single pass.
+\item \emph{Flagged / unflagged split}: the same two rates restricted to keys the validator
+  flagged in the single-pass output (where the loop was asked to revise) or not flagged.
+\item \emph{Invalid rate}: records whose final output still breaks at least one rule; also
+  split into math-invalid (rules 3--5) and format-invalid (rule 2).
+\item \emph{Cost}: mean model calls, tokens and latency per record.
+\end{itemize}
+Rates are pooled over the three runs; the $\pm$ value is the sample standard deviation of the
+per-run rates in percentage points. Results are reported per subset and pooled.
+
+\section{E1 on CORD-v2: the loop never triggered}
+\label{sec:e1-cord}
+
+\begin{table}[htbp]
+\caption{E1 on the CORD-v2 subset (\res{qwen/cord/records} receipts $\times$
+\res{qwen/cord/runs} runs, \code{\res{qwen/meta/model}}, prompt \res{qwen/meta/prompt}).}
+\label{tab:e1-cord}
+\resulttable{qwen_cord_headline}{CORD A/B headline table.}
+\tablenote{$^{a}$~Critical fields are invoice number, date and total; on CORD only the total is
+labeled, so this row is total-amount accuracy. $^{b}$~Paired on the same record and run.
+$^{c}$~Keys split by whether the validator flagged the field in the single-pass output.
+$\Delta$ = self-correct $-$ single pass.}
+\end{table}
+
+\begin{table}[htbp]
+\caption{E1 per-field accuracy on CORD-v2, pooled over runs. Corrected / Regressed are paired
+counts (wrong$\rightarrow$right / right$\rightarrow$wrong).}
+\label{tab:e1-cord-fields}
+\resulttable{qwen_cord_perfield}{CORD per-field table.}
+\end{table}
+
+\begin{table}[htbp]
+\caption{E1 by group (SP = single pass, SC = self-correct; Count = line-item count accuracy;
+Revised = records that triggered a revision; Regr.\ = regression; tokens and latency per
+record, self-correct arm).}
+\label{tab:e1-groups}
+\resulttable{qwen_groups}{A/B results by group.}
+\end{table}
+
+Tables~\ref{tab:e1-cord}--\ref{tab:e1-groups} give the result. \textbf{The correction loop
+never ran}: records that triggered a revision were \res{qwen/cord/sc/loop/triggered/full}.
+Every one of the first extractions already satisfied all five rules, so the self-correcting arm
+returned exactly the single-pass output. Field accuracy was \res{qwen/cord/sp/fieldacc/full} in
+both arms, the total amount was right in \res{qwen/cord/sp/field/total_amount/full} of
+extractions, regression was \res{qwen/cord/paired/regression/full}, and cost was identical
+(\res{qwen/cord/sc/calls} call, \res{qwen/cord/sc/tokens} tokens and
+\res{qwen/cord/sc/latency}~s per record on average). The early exit worked as designed: on a
+record that passes validation, the self-correcting agent costs nothing extra.
+
+\textbf{Run-to-run variation.} At temperature 0 the three runs gave identical scores on CORD
+(largest standard deviation of any rate: \res{qwen/cord/maxstd}). The raw output was not
+perfectly deterministic: in \res{qwen/variation/cord/outputdiffers} of
+\res{qwen/variation/cord/records} receipts one run differed from the others, in an unlabeled
+field (a unit price filled in by one run and left null by the others), so no score changed.
+On the Vietnamese subset the raw output differed between runs in
+\res{qwen/variation/vn/outputdiffers} of \res{qwen/variation/vn/records} documents and a score
+changed in \res{qwen/variation/vn/scorediffers} (largest standard deviation
+\res{qwen/vn/maxstd}); the invalid rates were the same in every run.
+
+\textbf{Why the loop did not trigger.} Three factors combine. (i) The CORD subset contains only
+receipts whose labels satisfy the rules (Table~\ref{tab:cord-excl}), and its images are mostly
+clear photos of printed receipts, so a careful reading produces a consistent record. (ii) The
+model reads printed amounts very reliably: every amount error in Table~\ref{tab:e1-cord-fields}
+is an alignment artifact (below), not a misread number. (iii) The errors it does make are of
+kinds the rules cannot see.
+
+\subsection{The remaining errors are rule-invisible}
+\label{sec:cord-errors}
+
+Because the outputs are identical across runs, the errors can be read off one run. They fall
+into four groups, none of which breaks a rule (Table~\ref{tab:cord-errors}).
+
+\begin{table}[htbp]
+\caption{Manual classification of the single-pass errors on CORD (run 0; the other runs score
+identically). Examples are public CORD receipts.}
+\label{tab:cord-errors}
+{\small
+\begin{tabularx}{\textwidth}{@{}P{3.3cm} P{1.4cm} L@{}}
+\headrow \hdr{Error kind} & \hdr{Keys} & \hdr{What happens, with examples} \\
+\midrule
+Extra zero-price modifier lines (item count) & 4 records & The model lists printed modifiers as items with amount 0: \code{-ABURA UDON SPICY} and \code{-KAKE UDON} under a set menu (cord\_027), \code{- Sedang} (cord\_015), sauces and toppings (cord\_018, cord\_021). An amount of 0 leaves the item sum unchanged, so rule~4 cannot see it. Whether a printed modifier is an item is a convention: the CORD mapping drops them and prompt \res{prompt/version} does not mention them. \\
+Alignment cascade & 5 amount, 5 description & The extra lines shift order-based alignment, so the following items in cord\_021 and cord\_027 are compared with the wrong labels. These are all of the amount errors. \\
+Description spelling & 4 description & The model writes the intended word where the receipt (and its label) is misspelled: \code{ICE BLACKCOFFE} $\rightarrow$ \code{ICE BLACKCOFFEE}, \code{CHIKEN KATSU FF} $\rightarrow$ \code{CHICKEN KATSU FF}, \code{DF Fish Fillet Garlc} $\rightarrow$ \code{Garlic}, a broken \code{CUS ARD} $\rightarrow$ \code{CUSTARD}. \\
+Description misreads and format & 4 description & Genuine misreads (\code{BASO KUAH} read as \code{BADO KUAH}, \code{Sambal} as \code{Sambil}), a spacing difference (\code{A.MINERAL} vs \code{A. MINERAL}), and a quantity glued to the name (\code{Propolis Cair 1}). \\
+Unit price and quantity & 3 unit price, 1 quantity & Printed unit prices left null (cord\_008), and in cord\_007 the quantity moved into the description, losing quantity and unit price. Rule~3 is skipped when a number is missing, so this is invisible too. \\
+\bottomrule
+\end{tabularx}}
+\end{table}
+
+Description accuracy was therefore \res{qwen/cord/sp/field/line_items.description/full}
+(\res{qwen/cordhard/sp/field/line_items.description} on the hard tier) and line-item count
+accuracy \res{qwen/cord/sp/field/line_items.count/full}. The spelling ``corrections'' are a
+direct conflict with the instruction to copy text exactly; a reader might prefer them, but the
+scoring follows the printed text. None of these errors can be caught by arithmetic or format
+rules, which is the limitation stated in Chapter~\ref{ch:problem}.
+
+\textbf{Conclusion for E1 on CORD.} CORD shows that the loop does \emph{no harm} when the model
+is already consistent: no regression, no extra cost. It cannot show a benefit, because there
+was nothing for the rules to flag. Any benefit must come from documents where the model's first
+reading is inconsistent; Sections~\ref{sec:e2} and~\ref{sec:e1-vn} look for it.
+
+\section{E2: planted-error experiment}
+\label{sec:e2}
+
+\subsection{Design}
+
+E2 asks the question E1 could not answer on CORD: \emph{if} an arithmetic error is present,
+does the loop fix it? It starts from the clean first extractions of E1 on both subsets
+(\res{qwenpl/plan/clean} of \res{qwenpl/plan/records} records break no rule on the first pass;
+run \res{qwenpl/meta/runid}, served from the response cache: \res{qwenpl/plan/cached/full}),
+plants
+exactly one error, and runs the unmodified revision loop (\code{correct\_record}, the loop of
+\code{self\_correct}) from the planted record with the real image.
+
+\textbf{Planting} (\code{eval/planted.py}). Six targets are considered: a line item's amount,
+unit price or quantity, the subtotal, the tax and the total. Money values are mutated by
+dropping a digit, multiplying by ten or swapping two adjacent digits; quantities by adding one
+or multiplying by ten. A candidate is kept only if the planted record breaks at least one rule
+(otherwise the loop would correctly do nothing). Every target is tried on every record at zero
+cost (Table~\ref{tab:e2-coverage}); then up to \res{qwenpl/meta/perrecord} applicable targets
+per record are drawn with a fixed seed, giving \res{qwenpl/overall/n} trials. Planting is
+deterministic in (seed, record, target).
+
+\textbf{Outcomes}, judged against the pre-plant record, so they are exact: \emph{cleared} (no
+rule broken at the end), \emph{repaired} (the planted field is back at its pre-plant value),
+\emph{collateral} (any other field differs from the pre-plant record), \emph{consistent but
+wrong} (cleared but not repaired: the arithmetic works again with a value the model did not
+originally read) and \emph{unresolved}. ``Repaired'' means restored to the model's own first
+reading, which may itself be wrong; ground-truth accuracy before the plant and after the loop is
+reported separately.
+
+\subsection{Results}
+
+\begin{table}[htbp]
+\caption{E2 outcomes over all trials, both subsets (\code{\res{qwenpl/meta/model}}). Cost
+covers the revision calls only; the first pass is reused. Table~\ref{tab:e2-subset} splits the
+trials by subset.}
+\label{tab:e2-overall}
+\resulttable{qwenpl_overall}{Planted-error overall table.}
+\end{table}
+
+\begin{table}[htbp]
+\caption{E2 outcomes by subset (counts; tokens and latency per trial).}
+\label{tab:e2-subset}
+\resulttable{qwenpl_by_subset}{Planted-error results by subset.}
+\end{table}
+
+\begin{table}[htbp]
+\caption{E2 outcomes by planted target (counts; tokens and latency per trial).}
+\label{tab:e2-target}
+\resulttable{qwenpl_by_target}{Planted-error results by target.}
+\end{table}
+
+\begin{table}[htbp]
+\caption{E2 outcomes by mutation.}
+\label{tab:e2-mutation}
+\resulttable{qwenpl_by_mutation}{Planted-error results by mutation.}
+\end{table}
+
+\begin{table}[htbp]
+\caption{E2 outcomes by the rules the planted error broke.}
+\label{tab:e2-rules}
+\resulttable{qwenpl_by_rules}{Planted-error results by rules broken.}
+\end{table}
+
+\begin{table}[htbp]
+\caption{E2 plant coverage: for how many clean records each target could be planted so that a
+rule breaks, and why it could not (zero model calls).}
+\label{tab:e2-coverage}
+\resulttable{qwenpl_coverage}{Planted-error coverage table.}
+\end{table}
+
+Over both subsets the loop cleared \res{qwenpl/overall/cleared/full} and repaired
+\res{qwenpl/overall/repaired/full} of the planted errors, with one revision call per trial
+(\res{qwenpl/overall/steps/accepted} of \res{qwenpl/overall/steps/total} revisions accepted,
+\res{qwenpl/overall/steps/rejected} rejected). Against the ground truth, field accuracy fell
+from \res{qwenpl/overall/gt/accuracysource/full} to
+\res{qwenpl/overall/gt/accuracyplanted/full} with the plant and returned to
+\res{qwenpl/overall/gt/accuracyfinal/full} after the loop, with regression
+\res{qwenpl/overall/gt/regression/full}. The two subsets behave differently
+(Table~\ref{tab:e2-subset}), so they are read separately.
+
+\textbf{On CORD} the loop repaired \res{qwenpl/subset/cord/repaired/full} of the planted errors,
+every revision was accepted, and it produced \textbf{no consistent-but-wrong record}
+(\res{qwenpl/subset/cord/consistentbutwrong/full}): it never satisfied the arithmetic by
+changing a different number. Field accuracy returned exactly to its pre-plant level
+(\res{qwenpl/subset/cord/gt/accuracyfinal/full}), with regression
+\res{qwenpl/subset/cord/gt/regression/full}. One trial changed another field
+(\res{qwenpl/subset/cord/collateral/full}); it is discussed in Section~\ref{sec:case-026}. The
+Vietnamese trials, where the loop did less well, are discussed with the other Vietnamese results
+in Section~\ref{sec:e2-vn}.
+
+On CORD a revision cost on average \res{qwenpl/subset/cord/tokens} tokens and
+\res{qwenpl/subset/cord/latency}~s on top of the first pass (\res{qwen/cord/sp/tokens} tokens,
+\res{qwen/cord/sp/latency}~s on average in E1). For a record that fails validation, the loop
+thus roughly doubles the tokens and nearly triples the time; records that pass pay nothing
+extra.
+
+The coverage table is a finding in itself. Unit prices are often not printed (on
+\res{qwenpl/coverage/item_unit_price/skip/missing_or_zero} of the \res{qwenpl/plan/clean} clean
+records there is none), and without a unit price rule~3 is skipped, so a misread quantity breaks
+no rule in \res{qwenpl/coverage/item_quantity/skip/no_violation} records. Likewise, when no
+subtotal is printed, a wrong total cannot be detected
+(\res{qwenpl/coverage/total_amount/skip/no_violation} records). The rules protect only the
+numbers that take part in a printed identity.
+
+\subsection{How to read E2: a best case}
+
+E2 is deliberately a \textbf{best-case, controlled test} and its numbers must not be read as the
+repair rate of natural errors:
+\begin{itemize}
+\item \textbf{Clear images.} The planted value replaces one the model had already read
+  correctly from the same image, so the true value is legible.
+\item \textbf{One error at a time}, in a record that is otherwise consistent, so the violation
+  points at a single identity.
+\item \textbf{The violated rule is pointed out} with its numbers (``Sum of the 3 line item
+  amounts is 324000, but subtotal is 369000''), and the planted values are often far off
+  (ten times larger, a digit missing), which makes the faulty field easy to find.
+\item \textbf{Not the model's own mistake.} A natural misread comes from something in the image
+  that misled the model and may mislead it again on the second look; a planted error does not.
+\item \textbf{Guardrail barely exercised.} On CORD every revision was accepted, so the
+  strict-decrease and no-nulling checks were never needed there (nor in E1 on CORD); they
+  rejected \res{qwenpl/subset/vn/steps/rejected} revisions on the Vietnamese trials.
+\item Single run (first passes of run \res{qwenpl/meta/runid}), one model.
+\end{itemize}
+What E2 does establish is that the mechanism works end to end: the violation messages are
+specific enough, the model re-reads the right field, and the targeted merge keeps the rest of
+the record intact in \res{qwenpl/overall/repairedclean/frac} trials.
+
+\subsection{Case study: one rule, a whole list}
+\label{sec:case-026}
+
+The single collateral change shows the granularity issue of Section~\ref{sec:loop}. Receipt
+cord\_026 (a public CORD receipt) prints three items with quantities and line totals, but no
+unit prices. The plant swapped two digits of the first item's amount, \code{194000}
+$\rightarrow$ \code{149000}. Rule~3 is skipped (no unit price), so only rule~4 fired, flagging
+\code{subtotal} and the whole \code{line\_items} list (the full revision prompt is in
+Appendix~\ref{app:prompts}). The model restored \code{194000}, and it also filled the first
+item's \code{unit\_price} with \code{97000}, i.e.\ $194000 / 2$, a value that is not printed on
+the receipt and that the prompt says not to compute. Because \code{line\_items} was flagged,
+\code{merge\_flagged} accepted every numeric item field from the revision, including the new
+unit price; the violation count fell from 1 to 0 and nothing was nulled, so the revision was
+accepted.
+
+The scores did not register any harm: CORD leaves that unit price unlabeled, and regression was
+0. In a records system, however, the stored record now contains a number the document does not
+print. The same behavior (a unit price filled in where the receipt prints none) appeared once
+in a first-pass output in E1, so it is a tendency of the model, which the coarse merge lets
+through. A finer merge
+would take only the fields that enter the violated identity (for rule~4, the item
+\emph{amounts}) and refuse null-to-value changes in fields no rule flagged individually
+(Chapter~\ref{ch:limits}).
+
+\section{E1 on the Vietnamese subset}
+\label{sec:e1-vn}
+
+\begin{table}[htbp]
+\caption{E1 on the Vietnamese subset (\res{qwen/vn/records} documents $\times$
+\res{qwen/vn/runs} runs, \code{\res{qwen/meta/model}}, prompt \res{qwen/meta/prompt}). Footnotes
+as in Table~\ref{tab:e1-cord}.}
+\label{tab:e1-vn}
+\resulttable{qwen_vn_headline}{VN A/B headline table (from the frozen full run).}
+\end{table}
+
+\begin{table}[htbp]
+\caption{E1 per-field accuracy on the Vietnamese subset.}
+\label{tab:e1-vn-fields}
+\resulttable{qwen_vn_perfield}{VN per-field table.}
+\end{table}
+
+\begin{table}[htbp]
+\caption{E1 pooled over both subsets (\res{qwen/all/records} records $\times$
+\res{qwen/meta/runs} runs).}
+\label{tab:e1-all}
+\resulttable{qwen_all_headline}{Pooled A/B headline table.}
+\end{table}
+
+\textbf{The loop triggers, and it makes records consistent.} Unlike on CORD, the first reading
+of a Vietnamese document often breaks a rule: the loop triggered on
+\res{qwen/vn/sc/loop/triggered/full} of the record-runs. It made
+\res{qwen/vn/sc/loop/steps/total} revision calls, of which \res{qwen/vn/sc/loop/steps/accepted}
+were accepted and \res{qwen/vn/sc/loop/steps/rejected} rejected, and the share of records that
+still break a rule fell from \res{qwen/vn/sp/invalid/full} to \res{qwen/vn/sc/invalid/full}
+(Table~\ref{tab:e1-vn}): math-invalid from \res{qwen/vn/sp/mathinvalid/full} to
+\res{qwen/vn/sc/mathinvalid/full} and date-format-invalid from
+\res{qwen/vn/sp/formatinvalid/full} to \res{qwen/vn/sc/formatinvalid/full}. In total
+\res{qwen/vn/sc/loop/endedvalid/full} of the record-runs ended valid, and of those that needed a
+revision \res{qwen/vn/sc/loop/revisedendedvalid/full}. The cost is confined to the flagged
+records: on average \res{qwen/vn/sc/calls} calls, \res{qwen/vn/sc/tokens} tokens and
+\res{qwen/vn/sc/latency}~s per document against \res{qwen/vn/sp/calls}, \res{qwen/vn/sp/tokens}
+and \res{qwen/vn/sp/latency}~s for the single pass.
+
+\textbf{But it barely makes them more correct.} Field accuracy moved from
+\res{qwen/vn/sp/fieldacc/full} to \res{qwen/vn/sc/fieldacc/full}
+(\res{qwen/vn/delta/fieldacc}) and critical-field accuracy did not move
+(\res{qwen/vn/sc/critacc/full} in both arms). Only \res{qwen/vn/paired/correction/full} of the
+wrong keys became right, \res{qwen/vn/paired/flaggedcorrection/full} of those on fields the
+rules flagged, while \res{qwen/vn/paired/regression/full} of the right keys became wrong. No
+field the rules did not flag was changed (\res{qwen/vn/paired/unflaggedregression/full}
+regression on unflagged fields), so the targeted merge did its job. Read per document, the
+changes are few and easy to account for:
+\begin{itemize}
+\item \textbf{The only correction} (one key per run) is on one Vietnamese VAT invoice whose
+  first reading broke the item-sum rule. The model had read the quantity's dot thousands
+  separator as a decimal point, and the line amount, subtotal, tax and total came out a thousand
+  times too small as well. The revision re-read the unit price correctly (the one corrected
+  key) and re-derived the line amount from it; the arithmetic then held and the record became
+  valid, while the quantity and all four amounts stayed a thousand times too small. The loop
+  turned an inconsistent wrong record into a consistent wrong one, which the review routing of
+  Chapter~\ref{ch:dify} would auto-approve.
+\item \textbf{The date-format repairs} (one document, every run) converted a non-ISO date into
+  ISO form. They count towards the fall of the invalid rate but not towards accuracy, because the
+  scoring normalizes dates before comparing; the gain is real for a downstream system that
+  expects ISO dates, not for the extracted value.
+\item \textbf{All regressions} come from the document described in the freeze record, whose
+  unit prices are quoted per hundred pieces. Rule~3 flagged two lines that are printed
+  correctly; the first revision ``fixed'' them by replacing both printed line amounts with
+  quantity $\times$ unit price. That removed two violations of rule~3 and created one of rule~4
+  (the items no longer add up to the subtotal), so the violation count fell from two to one and
+  the strict-decrease guardrail accepted it; the second revision was rejected. The stored record
+  now holds two amounts that are not on the document. This is the ``consistent $\ne$ correct''
+  risk of Section~\ref{sec:loop} in its clearest form: a rule that does not hold for a
+  particular document, and a model willing to overwrite what it read to satisfy it.
+\item \textbf{The rejected revisions} are, apart from that document's second revision, on
+  documents where the revision did not reduce the violation count (mostly it returned the same
+  values); the loop then stops, as designed, and the record goes to review. Whether these
+  revisions would have harmed the record cannot be scored, since they were never applied.
+\end{itemize}
+
+\textbf{Rule-invisible errors dominate.} Of the record-runs that end valid
+(\res{qwen/vnerr/valid/full}), \res{qwen/vnerr/critwrongvalid/full} still have at least one
+wrong critical field. Vendor name (\res{qwen/vn/sp/field/vendor_name/full}), invoice number
+(\res{qwen/vn/sp/field/invoice_number/full}) and invoice date
+(\res{qwen/vn/sp/field/invoice_date/full}) are constrained by no arithmetic rule, and the loop
+neither corrected nor broke any of them (Table~\ref{tab:e1-vn-fields}); the same holds for line
+descriptions (\res{qwen/vn/sp/field/line_items.description/full}). The total amount was wrong in
+\res{qwen/vnerr/totalwrong/full} of the record-runs (\res{qwen/vnerr/totalwrongrecords}
+documents), and \res{qwen/vnerr/totalwrongvalid/full} of these wrong totals sit in records that
+pass every rule. The largest single cause is \textbf{number format}:
+\res{qwen/vnerr/totalscale/full} of the wrong totals are off by an exact power of ten
+(\res{qwen/vnerr/totalscalerecords} documents). Vietnamese invoices write \code{1.250.000} for
+one and a quarter million and \code{12,50} for twelve and a half, English invoices the opposite,
+and a model that reads every number on a document with the wrong convention produces a record
+whose arithmetic still holds; \res{qwen/vnerr/totalscalevalid/full} of these pass validation.
+The other wrong totals include a balance due taken for the invoice value, a tax added to a
+total that does not include one, and misreadings of low-resolution digits.
+
+\textbf{By tier.} On the easy tier the loop helped a little (field accuracy
+\res{qwen/vneasy/sp/fieldacc/full} $\rightarrow$ \res{qwen/vneasy/sc/fieldacc/full}, invalid
+\res{qwen/vneasy/sp/invalid/full} $\rightarrow$ \res{qwen/vneasy/sc/invalid/full}, no
+regression); on the hard tier it made records more consistent (invalid
+\res{qwen/vnhard/sp/invalid/full} $\rightarrow$ \res{qwen/vnhard/sc/invalid/full}) and slightly
+less correct (\res{qwen/vnhard/delta/fieldacc}), all of it from the per-hundred-pieces document
+(Table~\ref{tab:e1-groups}).
+
+\subsection{E2 on the Vietnamese subset}
+\label{sec:e2-vn}
+
+The planted-error experiment ran on the Vietnamese documents whose first pass broke no rule
+(\res{qwenpl/subset/vn/n} trials; Table~\ref{tab:e2-subset}). The loop repaired
+\res{qwenpl/subset/vn/repaired/full} of the planted errors, against
+\res{qwenpl/subset/cord/repaired/full} on CORD, and the two other outcomes the design worries
+about appeared:
+\begin{itemize}
+\item \textbf{One consistent-but-wrong record} (\res{qwenpl/subset/vn/consistentbutwrong/full}).
+  The plant multiplied a subtotal by ten, breaking rules 4 and 5. Instead of restoring the
+  subtotal, the revision kept it and changed the line amount, the tax and the total so that
+  everything agreed with the planted value: the arithmetic is satisfied around the wrong number.
+  The violation count fell to zero, so the guardrail could not object.
+\item \textbf{Two unresolved trials} (\res{qwenpl/subset/vn/unresolved/full}), where the
+  revision did not reduce the violation count and was rejected
+  (\res{qwenpl/subset/vn/steps/rejected} rejected revisions); the record stays invalid and would
+  be routed to review, which is the intended failure mode.
+\end{itemize}
+Against the ground truth, field accuracy on these trials went from
+\res{qwenpl/subset/vn/gt/accuracysource/full} before the plant to
+\res{qwenpl/subset/vn/gt/accuracyplanted/full} with it and
+\res{qwenpl/subset/vn/gt/accuracyfinal/full} after the loop (regression
+\res{qwenpl/subset/vn/gt/regression/full}). The Vietnamese
+images are smaller and noisier than the CORD photos, and the first reading is already much less
+accurate (\res{qwenpl/subset/vn/gt/accuracysource} against
+\res{qwenpl/subset/cord/gt/accuracysource} on CORD), so the best case of E2 is less good here:
+the mechanism still works in most trials, but a second look at a hard image can settle on a
+different, consistent reading.
+
+\section{E1 with Gemini Flash}
+\label{sec:gemini}
+
+\pendingblock{Planned final model. Run once an API key exists, on public documents only (CORD
+and the public part of the VN subset, as agreed with the team lead), then
+\code{make\_tables.py gemini=results/<dir>}; tables appear as \code{gemini\_*}.}
+\begin{table}[htbp]
+\caption{E1 with Gemini Flash, pooled.}
+\label{tab:gemini}
+\resulttable{gemini_all_headline}{Gemini A/B headline table.}
+\end{table}
+
+\section{Qualitative case studies}
+
+The plan asked for four representative cases. Table~\ref{tab:cases} maps them to the cases
+found; Vietnamese cases are described without document values.
+
+\begin{table}[htbp]
+\caption{Planned case studies and where they are found.}
+\label{tab:cases}
+{\small
+\begin{tabularx}{\textwidth}{@{}P{4.2cm} L@{}}
+\headrow \hdr{Case} & \hdr{Where and what} \\
+\midrule
+Successful arithmetic repair & E2, e.g.\ cord\_026 with the tax multiplied by ten (\code{38745} $\rightarrow$ \code{387450}): rule~5 fired, one revision restored \code{38745}, no other field changed. The one natural repair (E1, Vietnamese): a misread unit price was re-read correctly, but the record it completed is consistently a thousand times too small (Section~\ref{sec:e1-vn}). \\
+Unrecoverable document routed to human review & E1, Vietnamese: the documents whose revision did not reduce the violation count, including a long multi-line invoice with several line-item violations that the revision left unchanged; each ends invalid and goes to \code{needs\_review}. E2: the two unresolved Vietnamese trials. \\
+Harmful revision blocked by the guardrail & Partly observed. The guardrail rejected every revision that did not reduce the violation count, so no such revision was applied; whether they would have harmed cannot be scored. It did \emph{not} block the harmful revision of the per-hundred-pieces document, because that revision did reduce the count (two violations to one). \\
+Rule-consistent error the loop cannot detect & E1 CORD: extra zero-price modifier lines and description re-spellings (Table~\ref{tab:cord-errors}); collateral computed unit price (Section~\ref{sec:case-026}). E1 Vietnamese: wrong vendor names, invoice numbers and dates in valid records, and whole documents read at the wrong number scale (Section~\ref{sec:e1-vn}). E2 Vietnamese: the consistent-but-wrong trial (Section~\ref{sec:e2-vn}). \\
+\bottomrule
+\end{tabularx}}
+\end{table}
+
+\section{Discussion}
+\label{sec:discussion}
+
+The research question asked when deterministic, rule-guided correction improves the
+reliability of multimodal invoice extraction over a single pass, and at what cost. The answer
+from this evaluation is that it improves \textbf{consistency, but hardly correctness}, at a cost
+paid only by the records that break a rule:
+\begin{itemize}
+\item \textbf{Safe and cheap when not needed.} On CORD the loop never fired, cost nothing and
+  changed nothing; across all \res{qwen/all/records} records the regression on fields the rules
+  did not flag was \res{qwen/all/paired/unflaggedregression/full}.
+\item \textbf{Effective on legible arithmetic errors.} A planted error on a clear image is
+  repaired almost always (\res{qwenpl/subset/cord/repaired/full} on CORD), with one extra call.
+\item \textbf{Consistency improves on real documents.} On the Vietnamese subset the share of
+  records that break a rule fell from \res{qwen/vn/sp/invalid/full} to
+  \res{qwen/vn/sc/invalid/full}, which matters in a workflow: fewer records are flagged, and the
+  ones still flagged are the ones that need a person.
+\item \textbf{Correctness barely moves.} Field accuracy changed by \res{qwen/vn/delta/fieldacc}
+  and critical-field accuracy by \res{qwen/vn/delta/critacc}. The model's real errors on
+  Vietnamese documents are mostly rule-invisible: vendor, invoice number, date, descriptions,
+  and whole documents read at the wrong number scale, which stay arithmetically consistent.
+\item \textbf{Consistent is not correct.} Every regression came from a revision that satisfied
+  a rule by overwriting printed values, and the one natural correction completed a record that
+  is consistently wrong. In E2, one Vietnamese trial was made consistent around the planted
+  value. A rule-valid record should be read as ``nothing detectably wrong'', not as ``right''.
+\end{itemize}
+The practical consequence for the workflow of Chapter~\ref{ch:dify} is that validation is a
+good \emph{routing} signal but not an approval signal on its own: it catches most arithmetic
+misreads, but a record that passes still needs checks the rules cannot express (a known vendor,
+a plausible amount, an expected number format) or a person's look. A model that reads
+Vietnamese number formats and header fields more reliably would raise accuracy far more than
+the correction loop can; the loop's value is in making the remaining arithmetic errors visible
+and cheap to fix.
+
+\subsection{Threats to validity}
+\label{sec:threats}
+
+\begin{itemize}
+\item \textbf{Small samples.} \res{qwen/cord/records} + \res{qwen/vn/records} documents, fewer
+  Vietnamese documents than the 25 planned; every rate is reported with its counts, and the
+  Vietnamese findings rest on a handful of documents each (one document causes every
+  regression).
+\item \textbf{Composition of the Vietnamese subset.} Public web images only, most of them
+  English-language export invoices (\res{data/vn/lang/en} of \res{data/vn/records}); they are
+  sample and illustration images rather than a company's real inflow, so the error mix of a
+  production deployment may differ.
+\item \textbf{Selection of CORD.} The consistency filter removes receipts whose labels break a
+  rule, which may also remove documents on which a model's reading would be inconsistent.
+\item \textbf{AI-assisted VN labels} (Section~\ref{sec:vn-data}), checked by one person.
+\item \textbf{One model so far}, run locally; the planned Gemini run is pending, and prompt
+  \res{prompt/version} was frozen on the local model.
+\item \textbf{Determinism.} Temperature 0 made scores identical across runs, so the three runs
+  measure little variance; raw output still differed once.
+\item \textbf{Planted errors are synthetic} (Section~\ref{sec:e2}).
+\item \textbf{Uncommitted changes at run time.} The reported results were produced at commits
+  \res{qwen/meta/commit} and \res{qwenpl/meta/commit} (Appendix~\ref{app:repro}); the
+  uncommitted changes were in the workflow layer, not in the extraction code, and the cache keys
+  include the prompt text and schema, so a rerun from the cache reproduces them.
+\end{itemize}

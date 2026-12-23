@@ -1,0 +1,190 @@
+% Internship thesis report
+% Build (from the repository root):
+%   uv run python report/make_tables.py      # results/*/summary.json -> report/generated/*.tex
+%   tectonic report/report.tex               # -> report/report.pdf
+%
+% Placeholders: every unfinished item is written as \pending{...} (inline) or
+% \pendingblock{...} / \pendingfigure{...}{...} (block). They render as orange boxes and are
+% counted on the title page. A number quoted from the results is written \res{<key>}; if the key
+% is not in report/generated/results.tex (e.g. the VN results do not exist yet) it renders as a
+% \pending box too. For submission set \finaldrafttrue below: any remaining placeholder then
+% stops the build with an error.
+\documentclass[11pt,a4paper,oneside]{report}
+
+\newif\iffinaldraft
+\finaldraftfalse   % set to \finaldrafttrue for submission
+
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{fontspec}
+% TeX Gyre Heros ships with TeX distributions and covers Vietnamese diacritics
+\setmainfont{texgyreheros}[
+  Extension=.otf, UprightFont=*-regular, BoldFont=*-bold,
+  ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+% Latin Modern Mono (the plan's default) also covers Vietnamese
+\setmonofont{lmmono10-regular.otf}
+% report any glyph missing from a font in the build log (e.g. a Vietnamese letter)
+\tracinglostchars=2
+\usepackage[table]{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{ragged2e}
+\usepackage{enumitem}
+\usepackage{parskip}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{framed}
+\usepackage{fancyvrb}
+\usepackage{graphicx}
+\usepackage[font=small,labelfont={bf,color=accent},skip=6pt]{caption}
+\usepackage[round,sort&compress]{natbib}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+
+% ---- colors (as in the project plan) ----
+\definecolor{accent}{HTML}{1F4E79}
+\definecolor{inkgray}{HTML}{5B6572}
+\definecolor{rowlt}{HTML}{EEF2F7}
+\definecolor{pendingframe}{HTML}{C2410C}
+\definecolor{pendingbg}{HTML}{FFF1E0}
+\hypersetup{colorlinks=true,urlcolor=accent,linkcolor=accent,citecolor=accent}
+
+% ---- headings ----
+\titleformat{\chapter}[block]{\bfseries\LARGE\color{accent}}{\thechapter.}{0.5em}{}
+\titlespacing*{\chapter}{0pt}{0pt}{18pt}
+\titleformat{\section}{\bfseries\large\color{accent}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\bfseries\normalsize\color{black}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+
+% ---- header / footer ----
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[L]{\footnotesize\color{inkgray}Rule-Guided Self-Correcting Invoice Extraction on Dify --- Internship Report}
+\fancyfoot[R]{\footnotesize\color{inkgray}\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{rowlt}\leaders\hrule height \footrulewidth\hfill}}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[L]{\footnotesize\color{inkgray}Rule-Guided Self-Correcting Invoice Extraction on Dify --- Internship Report}\fancyfoot[R]{\footnotesize\color{inkgray}\thepage}}
+
+% ---- table helpers (as in the plan) ----
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.25}
+\newcolumntype{L}{>{\RaggedRight\arraybackslash}X}
+\newcolumntype{P}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\newcommand{\hdr}[1]{\textcolor{white}{\textbf{#1}}}
+\newcommand{\headrow}{\rowcolor{accent}}
+% let long identifiers like invoice_number wrap at underscores
+\renewcommand{\_}{\textunderscore\allowbreak}
+
+% fewer overfull lines from long identifiers
+\setlength{\emergencystretch}{3em}
+
+% tighter lists
+\setlist[itemize]{leftmargin=1.4em,itemsep=2pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em,itemsep=2pt,topsep=3pt}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\tablenote}[1]{\par\vspace{2pt}{\footnotesize\color{inkgray}#1\par}}
+
+% ---- placeholders: visible, counted, and fatal in the final build ----
+\newcounter{pendingcount}
+\makeatletter
+\newcommand{\pending@check}{%
+  \stepcounter{pendingcount}%
+  \iffinaldraft\PackageError{report}{A \string\pending\space placeholder is left in the final build}{Fill it in or remove it.}\fi}
+% inline: a boxed tag, then the (line-breakable) text in the pending colour, then an end mark
+\DeclareRobustCommand{\pending}[1]{%
+  \pending@check
+  \fcolorbox{pendingframe}{pendingbg}{\scriptsize\bfseries\textcolor{pendingframe}{PENDING}}%
+  \enspace{\color{pendingframe}#1}\enspace
+  \fcolorbox{pendingframe}{pendingbg}{\scriptsize\bfseries\textcolor{pendingframe}{$\blacktriangleleft$}}}
+\newcommand{\pendingblock}[1]{%
+  \par\pending@check
+  \noindent\fcolorbox{pendingframe}{pendingbg}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
+    \RaggedRight\footnotesize\textcolor{pendingframe}{\textbf{PENDING}}\enspace #1}}\par}
+% \pendingfigure{caption}{what to put here}
+\newcommand{\pendingfigure}[2]{%
+  \begin{figure}[htbp]\centering
+  \pending@check
+  \fcolorbox{pendingframe}{pendingbg}{\parbox[c][3.2cm][c]{0.85\linewidth}{\centering\small
+    \textcolor{pendingframe}{\textbf{PENDING SCREENSHOT}}\\[4pt] #2}}
+  \caption{#1}
+  \end{figure}}
+\AtEndDocument{\immediate\write\@auxout{\gdef\string\pendingtotal{\the\value{pendingcount}}}}
+\newcommand{\pendingtotalvalue}{\ifdefined\pendingtotal\pendingtotal\else ?\fi}
+
+% ---- results: \res{key} reads report/generated/results.tex (written by make_tables.py) ----
+\newcommand{\resdef}[2]{\expandafter\def\csname res@#1\endcsname{#2}}
+\DeclareRobustCommand{\res}[1]{%
+  \ifcsname res@#1\endcsname\csname res@#1\endcsname
+  \else\pending{result \expandafter\nolinkurl\expandafter{\detokenize{#1}}}\fi}
+% \resulttable{generated file name}{what it will contain}
+\newcommand{\resulttable}[2]{%
+  \IfFileExists{generated/#1.tex}{\input{generated/#1.tex}}%
+    {\pendingblock{Table \expandafter\nolinkurl\expandafter{\detokenize{generated/#1.tex}} does not exist yet. #2}}}
+\makeatother
+\IfFileExists{generated/results.tex}{\input{generated/results.tex}}{}
+
+\begin{document}
+
+% ============================ COVER ============================
+\pagenumbering{alph}% distinct page anchors for the cover (hyperref)
+\begin{titlepage}
+\thispagestyle{empty}
+\vspace*{\fill}
+\begin{center}
+{\large\color{inkgray} \pending{University name} \\[0.3em] \pending{Faculty / department}}\\[2.2em]
+{\color{accent}\rule{0.7\textwidth}{0.8pt}}\\[1.4em]
+{\bfseries\color{accent}\huge Rule-Guided Self-Correcting\\[0.3em]
+Invoice Extraction on the Dify\\[0.3em] Low-Code Platform}\\[1.2em]
+{\color{accent}\rule{0.7\textwidth}{0.8pt}}\\[1.2em]
+{\large\color{inkgray} Internship Report}\\[0.6em]
+{\normalsize\color{inkgray}Assigned topic: \emph{Xây dựng hệ thống Low-code AI Agent Platform hỗ trợ tự động hóa vận hành doanh nghiệp}\\
+(Building a low-code AI agent platform to automate business operations)}\\[2.4em]
+\begin{tabular}{@{}r@{\quad}l@{}}
+\textbf{Author} & \pending{Student name} \\
+\textbf{Student ID} & \pending{Student ID} \\
+\textbf{Academic supervisor} & \pending{Supervisor name and title} \\
+\textbf{Company / team lead} & \pending{Host company and team lead} \\
+\textbf{Date} & \pending{Submission date (deadline 15 January 2027)} \\
+\end{tabular}
+\end{center}
+\vspace*{\fill}
+\iffinaldraft\else
+\begin{center}\fcolorbox{pendingframe}{pendingbg}{\parbox{0.8\textwidth}{\centering\small
+\textcolor{pendingframe}{\textbf{DRAFT of 24 December 2026}} --- this build contains
+\textbf{\pendingtotalvalue} pending placeholders (orange boxes). Final results on the frozen
+dataset are in; the Gemini run and the production proof-of-concept chapter are not. Set \texttt{\textbackslash finaldrafttrue} in \texttt{report.tex} for
+submission: the build then fails while any placeholder remains.}}\end{center}
+\fi
+\end{titlepage}
+
+% ============================ FRONT MATTER ============================
+\pagenumbering{roman}
+\input{chapters/00_abstract}
+
+\tableofcontents
+\listoftables
+\listoffigures
+\clearpage
+\pagenumbering{arabic}
+
+\input{chapters/01_problem}
+\input{chapters/02_background}
+\input{chapters/03_design}
+\input{chapters/04_evaluation}
+\input{chapters/05_dify}
+\input{chapters/05b_poc}
+\input{chapters/06_limitations}
+\input{chapters/07_conclusion}
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\appendix
+\input{chapters/appendix}
+
+\end{document}

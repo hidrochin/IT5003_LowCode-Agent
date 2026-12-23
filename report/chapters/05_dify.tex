@@ -1,0 +1,202 @@
+% ============================ CHAPTER 5 ============================
+% TODO(wave 3): this chapter still describes the 17 Dec nine-node workflow. After wave 3, update
+% it to the current workflow (business checks, Human Input review/approval forms) or move those
+% parts to Chapter 5b (05b_poc.tex: business checks, human review forms, dashboard, AP
+% assistant, operations simulation). Also update appendix "Four-node workflow -> Nine nodes".
+\chapter{Dify Workflow Implementation}
+\label{ch:dify}
+
+This chapter describes how the agent is used as a business process: an invoice is uploaded in
+Dify, extracted and checked by the agent, and stored either as approved or as waiting for human
+review. The agent runs outside Dify as a service; Dify orchestrates. No Dify source code,
+plugin or model configuration is changed.
+
+\section{Deployment}
+
+\begin{itemize}
+\item \textbf{Dify 1.21.0}, self-hosted with Docker Compose from the \code{docker/} folder of the
+  official repository \citep{dify}, at \code{http://localhost}.
+\item \textbf{The agent API} runs as the container \code{invoice-agent}, built from this
+  repository (\code{docker compose up -d --build}). It joins Dify's two Docker networks
+  (\code{docker\_default} and \code{docker\_ssrf\_proxy\_network}), so Dify reaches it at
+  \code{http://invoice-agent:8000}.
+\item \textbf{The model} is reached from inside the container through an OpenAI-compatible
+  endpoint: Ollama on the host (\code{host.docker.internal:11434}) during development, Gemini
+  later. The workflow contains no model, key or plugin; switching models never touches Dify.
+\item \textbf{The SSRF proxy.} Dify sends every outbound request from workflow nodes through a
+  Squid proxy that blocks private addresses, to stop a workflow from reaching internal services.
+  A container on the same network is therefore blocked by default. The fix is one line of Dify
+  configuration, \code{SSRF\_PROXY\_ALLOW\_PRIVATE\_DOMAINS=invoice-agent}, which allows exactly
+  this host; it was verified by calling the health endpoint through the proxy from Dify's API
+  container.
+\end{itemize}
+
+\section{Choosing the integration path}
+
+The plan named two ways for a workflow to hand a file to the agent and scheduled a ``file
+round-trip spike'' early, because file passing was the main integration risk:
+\begin{description}[leftmargin=1.4em,style=nextline]
+\item[A. HTTP Request node, multipart upload] The workflow posts the uploaded file as form-data
+  to \code{POST /extract/upload}.
+\item[B. Custom Tool with a file URL] The API's OpenAPI schema is imported as a Custom Tool; the
+  workflow passes the file's URL to \code{POST /extract}, and the API downloads it.
+\end{description}
+
+Path B has a subtlety: Dify builds file URLs from its public address
+(\url{http://localhost/files/...}), which inside the agent's container points at the container
+itself. The API therefore rewrites \code{localhost} file URLs to Dify's internal nginx
+(\url{http://nginx:80}) before fetching.
+
+\textbf{Decision: path A.} The importable workflow uses the HTTP Request node with a multipart
+body. It needs no URL handling, does not depend on how a given Dify installation is addressed,
+and was verified end to end (Section~\ref{sec:dify-verify}). Path B remains available: the
+schema at \code{/openapi.json} imports as a Custom Tool with eight operations (extraction by
+upload or URL, saving, listing, fetching and reviewing records, CSV export, health), which Dify's
+own schema parser reads without errors. The plan names path A as the fallback; the deviation is
+a deliberate choice for robustness, and both use Dify's standard extension points.
+\pending{Result of spike Test B (Custom Tool with file URL) in the Dify UI: worked / exact
+error.}
+
+\section{The workflow}
+
+The workflow is stored as a Dify DSL file, \code{dify/invoice\_workflow.yml} (DSL version
+0.7.0, the version used by Dify 1.21.0), and is created in Dify by \emph{Import DSL file}. It
+has nine nodes (Figure~\ref{fig:workflow}, Table~\ref{tab:nodes}); the plan's four logical steps
+(input, extraction, branch, action) are all there, with extra nodes for parsing, storing and
+reporting.
+
+\begin{figure}[htbp]
+\begin{framed}
+{\footnotesize\begin{verbatim}
+Start (invoice: image or PDF)
+  -> Extract invoice    HTTP POST http://invoice-agent:8000/extract/upload
+                        (form-data field "file", read timeout 300 s)
+  -> Parse result       Code: is_valid, confidence_score, needs_review,
+                        violations, revisions, record
+  -> Needs review?      IF/ELSE on needs_review
+       |- true  -> Save for review    HTTP POST /records {"status": "needs_review", ...}
+       '- false -> Save as approved   HTTP POST /records {"status": "auto_approved", ...}
+  -> Saved response     Variable Aggregator (whichever save ran)
+  -> Read saved record  Code: record id and status
+  -> End                status, record_id, needs_review, is_valid,
+                        confidence_score, violations, revisions, record
+\end{verbatim}}
+\end{framed}
+\caption{The Dify workflow (\code{dify/invoice\_workflow.yml}).}
+\label{fig:workflow}
+\end{figure}
+
+\begin{table}[htbp]
+\caption{Workflow nodes.}
+\label{tab:nodes}
+{\small
+\begin{tabularx}{\textwidth}{@{}P{3.1cm} P{2.6cm} L@{}}
+\headrow \hdr{Node} & \hdr{Dify type} & \hdr{Role} \\
+\midrule
+Start & Start & One file input (JPG, PNG, WebP or PDF). \\
+Extract invoice & HTTP Request & Multipart POST of the file to the agent; read timeout 300~s (a local model needs 10--60~s, up to three calls). \\
+Parse result & Code (Python) & Fails the run with the API's message on a non-200 status; otherwise exposes the routing fields, the violation messages, the number of revisions and the record (at most 30 line items, Dify's default array limit for Code nodes). \\
+Needs review? & IF/ELSE & Branches on the boolean \code{needs\_review}. \\
+Save for review & HTTP Request & \code{POST /records} with status \code{needs\_review}, the full API response and the Dify run id as a note. \\
+Save as approved & HTTP Request & The same with status \code{auto\_approved}. \\
+Saved response & Variable Aggregator & Takes the response of whichever save ran. \\
+Read saved record & Code (Python) & Reads the stored record id and status. \\
+End & End & Returns status, record id, routing fields, violations, revisions and the record. \\
+\bottomrule
+\end{tabularx}}
+\end{table}
+
+\section{Routing rule}
+
+The branch condition is computed by the API, not in the workflow:
+\[
+\begin{aligned}
+  \code{needs\_review} &= \lnot\,(\code{is\_valid} \land \code{confidence\_score} \ge
+  \code{REVIEW\_THRESHOLD}),\\
+  \code{REVIEW\_THRESHOLD} &= 0.8 .
+\end{aligned}
+\]
+Keeping the rule in one place means the evaluation, the API and the workflow cannot disagree,
+and the threshold can be changed by configuration without editing the workflow. As noted in
+Section~\ref{sec:confidence}, with the current confidence definition this rule routes exactly
+the records that still break a rule. A record that passes is \emph{consistent}; it is approved
+automatically, and errors the rules cannot see (Section~\ref{sec:cord-errors}) pass with it.
+Approval therefore means ``no detected inconsistency'', and the records store keeps the full
+extraction result so that any record can be audited later.
+
+\section{Records sink and human review}
+
+The records sink stands in for an ERP or accounting system (the plan's ``simulated ERP sink''):
+\begin{itemize}
+\item every run stores one row with its status: \code{auto\_approved}, \code{needs\_review} or,
+  after review, \code{reviewed};
+\item \code{GET /records?status=needs\_review} is the review queue;
+\item \code{PATCH /records/\{id\}} is the review action: the reviewer corrects fields (for
+  example the total) and the status becomes \code{reviewed}; the rules are re-checked on the
+  corrected record, so a correction that leaves the arithmetic broken stays visible as invalid;
+\item \code{GET /records.csv} exports the records (all, or by status) as a CSV file that opens
+  correctly in a spreadsheet, including Vietnamese diacritics.
+\end{itemize}
+The review step is performed through the API (or through the Custom Tool operations); a review
+form inside Dify was out of scope. Google Sheets export, listed in the plan as optional, was not
+implemented.
+
+\section{Operational aspects}
+
+\begin{itemize}
+\item \textbf{Timeouts.} The extraction node waits up to 300~s; Dify caps node timeouts at
+  \code{HTTP\_REQUEST\_MAX\_READ\_TIMEOUT} (600~s by default) and whole runs at one hour.
+\item \textbf{Failures.} A file that is not an image or PDF (HTTP~415) or an unreachable model
+  (502) makes the parse node fail with the API's message; the run stops before anything is
+  stored, and the error is visible in Dify's run tracing and in the container log.
+\item \textbf{External use.} Once published, the workflow can be run as a web form or through
+  Dify's Workflow API with an application key (upload the file, then run the workflow with its
+  file id).
+\item \textbf{Privacy.} Uploaded documents and their records stay on the local machine; the
+  API's response cache is kept apart from the evaluation cache. With the Gemini configuration,
+  the image would leave the machine, so only documents cleared for cloud processing may be sent.
+\item \textbf{Security.} The API has no authentication; it is reachable only on the Docker
+  networks and the host. This is acceptable for a prototype and listed as a limitation.
+\end{itemize}
+
+\section{Verification}
+\label{sec:dify-verify}
+
+The DSL file was checked against the Dify 1.21.0 code running in the API container: the DSL
+version matches the current one, each node's data validates against Dify's node entity
+classes, and Dify's graph checker reports no issues. The unmodified graph was then executed in
+Dify's own workflow engine with a CORD receipt (\code{cord\_001.jpg}): it took the
+auto-approve branch and stored a record. A copy whose extraction result breaks a rule took the
+review branch. The API endpoints were also called live through the SSRF proxy from Dify's
+containers.
+
+\pendingblock{Interactive verification in the Dify web UI: import the DSL, test-run both
+branches (one clean CORD receipt; one document that ends invalid), publish, and record the demo
+video required by the plan as a backup for the defense. Report run times observed in the UI.}
+
+\section{Screenshots}
+
+\pendingfigure{The imported workflow on the Dify Studio canvas.}{Studio $\rightarrow$ the
+\emph{Invoice extraction} app: full canvas with all nine nodes visible.}
+
+\pendingfigure{Configuration of the \emph{Extract invoice} HTTP Request node.}{Node panel showing
+URL \code{http://invoice-agent:8000/extract/upload}, body form-data with key \code{file} bound to
+\code{Start / invoice}, and the 300~s read timeout.}
+
+\pendingfigure{The routing node.}{\emph{Needs review?} IF/ELSE node with the condition
+\code{needs\_review is true}.}
+
+\pendingfigure{A test run that took the auto-approve branch.}{Run panel with all nodes green and
+the \emph{Result} tab (\code{"status": "auto\_approved"}), using a public CORD receipt
+(e.g.\ \code{cord\_001.jpg}).}
+
+\pendingfigure{A test run that took the review branch.}{\emph{Tracing} tab showing the review
+branch and the violation messages. Use a public image (CORD or a public web invoice), never a
+private receipt.}
+
+\pendingfigure{The records sink after review.}{\code{records.csv} opened in a spreadsheet (or
+\code{GET /records} in the API docs at \code{localhost:8000/docs}), showing both statuses and a
+\code{reviewed} record. Public documents only.}
+
+\pendingfigure{Optional: the Custom Tool import.}{\emph{Tools $\rightarrow$ Custom}: the
+\code{invoice-extractor} tool with its eight operations.}

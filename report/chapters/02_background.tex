@@ -1,0 +1,101 @@
+% ============================ CHAPTER 2 ============================
+\chapter{Background on Low-Code AI Platforms and Self-Correction}
+\label{ch:background}
+
+\section{Low-code platforms for LLM applications}
+
+Low-code platforms let people build applications by configuring and connecting prebuilt
+components in a visual editor instead of writing all the code. A recent family of such
+platforms targets LLM applications: the user assembles a chatbot, an agent or a workflow from
+nodes (model calls, knowledge retrieval, tools, branches, code snippets) and publishes it as a
+web app or an API.
+
+\textbf{Dify} \citep{dify} is an open-source platform of this kind and the one used here. The
+features this project relies on are:
+\begin{itemize}
+\item \textbf{Workflows}: directed graphs of typed nodes. A \emph{Start} node declares the inputs
+  (here, one file), and an \emph{End} node declares the outputs. In between, the project uses
+  \emph{HTTP Request} nodes (call any HTTP API, including multipart file upload), \emph{Code}
+  nodes (short Python run in Dify's sandbox), an \emph{IF/ELSE} node (branching on variables)
+  and a \emph{Variable Aggregator} (merging the outputs of exclusive branches).
+\item \textbf{Custom Tools}: an external HTTP API described by an OpenAPI specification
+  \citep{openapi} can be imported, after which each operation becomes a tool usable from
+  workflows and agents.
+\item \textbf{DSL export and import}: an application is serialized as a YAML file, so a
+  workflow can be version-controlled and recreated on another installation.
+\item \textbf{Self-hosting}: the whole platform (API server, worker, web front end, database,
+  sandbox, an SSRF proxy, nginx) runs locally with Docker Compose, which keeps documents on the
+  company's own machines.
+\item \textbf{Workflow API}: a published workflow can be run from other programs with an API key.
+\end{itemize}
+A low-code platform does not make an unreliable model reliable. The value it adds is
+orchestration, routing, human-in-the-loop steps and quick changes by non-developers. The
+reliability has to come from the component that does the work, which is where this project
+puts its effort.
+
+\section{Document information extraction}
+
+Extracting key fields from receipts and invoices has long been studied as \emph{document
+information extraction}. Classical pipelines run OCR, then classify or tag the recognized text,
+often with layout features; LayoutLM \citep{xu2020layoutlm} pre-trains a model jointly on text
+and its 2-D position on the page. OCR-free models such as Donut \citep{kim2022donut} map the
+image directly to a structured output sequence, avoiding OCR error propagation. Both families
+need labeled training data for each target schema.
+
+The CORD dataset \citep{park2019cord}, used here, was published as a benchmark for this task:
+Indonesian shop and restaurant receipts with fine-grained labels for menu items, subtotals,
+taxes and totals. Store information was removed from the public release, so CORD has no vendor,
+invoice number or date labels (Section~\ref{sec:dataset}).
+
+General-purpose multimodal LLMs change the picture: they read arbitrary layouts zero-shot and
+can be constrained to emit JSON that follows a schema (``structured output''). They remove the
+training-data requirement but not the error problem. Their mistakes are fluent and confidently
+formatted, and the model gives no reliable signal of which fields it got wrong.
+
+\section{Self-correction in LLMs}
+
+\emph{Self-correction} refers to methods in which a model revises its own output, usually in a
+loop of generate, critique and refine. The literature distinguishes them mainly by the
+\emph{source of the feedback}.
+
+\textbf{Intrinsic feedback.} In Self-Refine \citep{madaan2023selfrefine} the same model
+generates an output, writes feedback on it and refines it iteratively, without external
+signals; it reports gains on tasks such as dialogue response and code optimization.
+Reflexion \citep{shinn2023reflexion} has an agent reflect verbally on feedback from its
+environment (for example failing unit tests) and keep the reflections in memory for later
+attempts.
+
+\textbf{Doubts about intrinsic correction.} \citet{huang2024cannot} show that, for reasoning
+tasks and without external feedback or oracle labels, asking an LLM to review and correct its
+answer does not reliably improve it, and can make it worse: the model changes correct answers
+to incorrect ones. The survey by \citet{kamoi2024survey} reaches a similar conclusion: self-
+correction works when reliable external feedback is available, and claims of success often rely
+on oracle information or weak baselines.
+
+\textbf{External, verifiable feedback.} CRITIC \citep{gou2024critic} lets the model check its
+output with external tools (search, a code interpreter) and revise on the basis of the tool
+results. Feedback of this kind is grounded: it is not the model's opinion of itself.
+
+\textbf{Where this project sits.} The agent uses the strongest and cheapest form of external
+feedback available for invoices: deterministic arithmetic and format rules evaluated in Python.
+The validator, not the model, decides \emph{whether} to revise and \emph{which} fields to look
+at, and the revision prompt states the concrete numbers that disagree. This design follows from
+the findings above. It avoids ungrounded self-critique, at the price of seeing only the errors
+that the rules can express. Two consequences shape the evaluation:
+\begin{enumerate}
+\item Errors that break no rule cannot trigger a revision, so the method's benefit is bounded by
+  how often real errors are rule-visible. This must be measured, not assumed.
+\item Even grounded feedback can lead to harmful edits. A revision can satisfy the arithmetic by
+  changing a correct number. Hence the paired regression metric, and the code-level guardrails
+  that restrict what a revision may change.
+\end{enumerate}
+
+\section{Evaluating extraction honestly}
+
+Two evaluation choices matter for a correction method and are easy to get wrong.
+\textbf{Paired comparison:} correction and regression are computed per field on the same record
+and run, baseline versus corrected; aggregate accuracy alone can hide a fix in one place
+cancelled by a regression in another. \textbf{Normalized matching:} money, dates and text must
+be compared after normalization (\code{1.250.000 VND} equals \code{1250000}), otherwise
+formatting differences are counted as errors and dominate the result. Chapter~\ref{ch:eval}
+defines both precisely.
