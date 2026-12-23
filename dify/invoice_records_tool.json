@@ -1,0 +1,1172 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Invoice records",
+    "version": "1.0.0",
+    "description": "Query stored invoices (search, details, spend, queues) and approve or reject them."
+  },
+  "servers": [
+    {
+      "url": "http://invoice-agent:8000"
+    }
+  ],
+  "paths": {
+    "/records/{record_id}": {
+      "patch": {
+        "summary": "Review a stored invoice",
+        "description": "Approve or reject a stored invoice. ONLY call this after the user has explicitly confirmed the action for this record id in this conversation.",
+        "operationId": "review_record",
+        "parameters": [
+          {
+            "name": "record_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Record Id"
+            },
+            "description": "The record id, e.g. 12 for 'invoice 12'"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "action"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "reject"
+                    ],
+                    "description": "approve or reject"
+                  },
+                  "actor": {
+                    "type": "string",
+                    "description": "Always 'assistant'"
+                  },
+                  "note": {
+                    "type": "string",
+                    "description": "Short reason, in the user's words"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated record"
+          }
+        }
+      }
+    },
+    "/query/records": {
+      "get": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Find stored invoices by status, vendor, date, amount or flag",
+        "description": "Use to list or find invoices. All parameters are optional and combine with AND. Returns compact rows (id, status, vendor, number, date, total, flag codes, broken rules), newest first. For one invoice's details use record_summary.",
+        "operationId": "search_records",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "auto_approved",
+                    "needs_review",
+                    "pending_approval",
+                    "reviewed",
+                    "rejected"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this status: auto_approved, needs_review (waiting for a reviewer), pending_approval (waiting for a manager), reviewed (approved by a person) or rejected",
+              "title": "Status"
+            },
+            "description": "Only this status: auto_approved, needs_review (waiting for a reviewer), pending_approval (waiting for a manager), reviewed (approved by a person) or rejected"
+          },
+          {
+            "name": "vendor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Part of the vendor name, case-insensitive",
+              "title": "Vendor"
+            },
+            "description": "Part of the vendor name, case-insensitive"
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Invoice date on or after, YYYY-MM-DD",
+              "title": "Date From"
+            },
+            "description": "Invoice date on or after, YYYY-MM-DD"
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Invoice date on or before, YYYY-MM-DD",
+              "title": "Date To"
+            },
+            "description": "Invoice date on or before, YYYY-MM-DD"
+          },
+          {
+            "name": "min_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Total at least this",
+              "title": "Min Total"
+            },
+            "description": "Total at least this"
+          },
+          {
+            "name": "max_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Total at most this",
+              "title": "Max Total"
+            },
+            "description": "Total at most this"
+          },
+          {
+            "name": "flag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "duplicate",
+                    "high_amount",
+                    "future_date",
+                    "new_vendor",
+                    "missing_vendor"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only records with this business flag: duplicate (possible duplicate invoice), high_amount (needs a manager), future_date, new_vendor or missing_vendor",
+              "title": "Flag"
+            },
+            "description": "Only records with this business flag: duplicate (possible duplicate invoice), high_amount (needs a manager), future_date, new_vendor or missing_vendor"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Maximum rows (default 20)",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Maximum rows (default 20)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/query/records/{record_id}": {
+      "get": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Details of one stored invoice",
+        "description": "Use when the user names an invoice by its id (record number). Returns its fields, first line items, broken rules, business-check messages, review history and the actions still allowed.",
+        "operationId": "record_summary",
+        "parameters": [
+          {
+            "name": "record_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "The record id, e.g. 12 for 'invoice 12'",
+              "title": "Record Id"
+            },
+            "description": "The record id, e.g. 12 for 'invoice 12'"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/query/spend": {
+      "get": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Spend totals grouped by vendor, month or status",
+        "description": "Use for 'how much did we spend' questions. Sums total_amount of the matching invoices (rejected invoices are left out unless status=rejected). Month is the invoice date's YYYY-MM.",
+        "operationId": "spend_summary",
+        "parameters": [
+          {
+            "name": "group_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "vendor",
+                "month",
+                "status"
+              ],
+              "type": "string",
+              "description": "vendor, month or status",
+              "default": "vendor",
+              "title": "Group By"
+            },
+            "description": "vendor, month or status"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "auto_approved",
+                    "needs_review",
+                    "pending_approval",
+                    "reviewed",
+                    "rejected"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this status: auto_approved, needs_review (waiting for a reviewer), pending_approval (waiting for a manager), reviewed (approved by a person) or rejected",
+              "title": "Status"
+            },
+            "description": "Only this status: auto_approved, needs_review (waiting for a reviewer), pending_approval (waiting for a manager), reviewed (approved by a person) or rejected"
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only invoices dated in this month: YYYY-MM, this_month or last_month",
+              "title": "Month"
+            },
+            "description": "Only invoices dated in this month: YYYY-MM, this_month or last_month"
+          },
+          {
+            "name": "vendor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Part of the vendor name, case-insensitive",
+              "title": "Vendor"
+            },
+            "description": "Part of the vendor name, case-insensitive"
+          },
+          {
+            "name": "top",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "Maximum groups (default 10)",
+              "default": 10,
+              "title": "Top"
+            },
+            "description": "Maximum groups (default 10)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/query/queues": {
+      "get": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "What is waiting for a person: review and manager-approval queues",
+        "description": "Use for 'what needs my attention / what is waiting' questions. Returns the number of records per status and the oldest records waiting for review (needs_review) and for a manager's approval (pending_approval), with the reasons.",
+        "operationId": "queue_overview",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "Items per queue (default 5)",
+              "default": 5,
+              "title": "Limit"
+            },
+            "description": "Items per queue (default 5)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ItemLine": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "description",
+          "quantity",
+          "unit_price",
+          "amount"
+        ],
+        "title": "ItemLine"
+      },
+      "LogLine": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "title": "At"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "status_change": {
+            "type": "string",
+            "title": "Status Change",
+            "description": "from -> to"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Changed Fields"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "actor",
+          "action",
+          "status_change",
+          "changed_fields",
+          "note"
+        ],
+        "title": "LogLine"
+      },
+      "QueueOut": {
+        "properties": {
+          "today": {
+            "type": "string",
+            "title": "Today"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts",
+            "description": "Number of records per status"
+          },
+          "needs_review": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingItem"
+            },
+            "type": "array",
+            "title": "Needs Review",
+            "description": "Oldest first, at most `limit`"
+          },
+          "pending_approval": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingItem"
+            },
+            "type": "array",
+            "title": "Pending Approval",
+            "description": "Oldest first, at most `limit`"
+          }
+        },
+        "type": "object",
+        "required": [
+          "today",
+          "counts",
+          "needs_review",
+          "pending_approval"
+        ],
+        "title": "QueueOut"
+      },
+      "RecordRow": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "auto_approved",
+              "needs_review",
+              "pending_approval",
+              "reviewed",
+              "rejected"
+            ],
+            "title": "Status"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          },
+          "invoice_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Number"
+          },
+          "invoice_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Date"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Flags",
+            "description": "Business flag codes, e.g. duplicate, high_amount"
+          },
+          "broken_rules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Broken Rules",
+            "description": "Validation rules the record breaks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "vendor",
+          "invoice_number",
+          "invoice_date",
+          "total",
+          "flags",
+          "broken_rules"
+        ],
+        "title": "RecordRow",
+        "description": "One invoice in a list: enough to name it and to say why it is where it is."
+      },
+      "RecordSummary": {
+        "properties": {
+          "today": {
+            "type": "string",
+            "title": "Today"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "auto_approved",
+              "needs_review",
+              "pending_approval",
+              "reviewed",
+              "rejected"
+            ],
+            "title": "Status"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          },
+          "invoice_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Number"
+          },
+          "invoice_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Date"
+          },
+          "subtotal": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtotal"
+          },
+          "discount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount"
+          },
+          "service_charge": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Charge"
+          },
+          "tax": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "line_item_count": {
+            "type": "integer",
+            "title": "Line Item Count"
+          },
+          "line_items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemLine"
+            },
+            "type": "array",
+            "title": "Line Items",
+            "description": "At most the first 10 items"
+          },
+          "confidence_score": {
+            "type": "number",
+            "title": "Confidence Score"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems",
+            "description": "Broken validation rules, as messages"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Flags",
+            "description": "Business check messages (duplicate, high amount, ...)"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/LogLine"
+            },
+            "type": "array",
+            "title": "History",
+            "description": "Review log, oldest first"
+          },
+          "allowed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Allowed Actions",
+            "description": "What review_record may do next with this record (approve, reject, edit)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "today",
+          "id",
+          "status",
+          "source",
+          "created_at",
+          "vendor",
+          "invoice_number",
+          "invoice_date",
+          "subtotal",
+          "discount",
+          "service_charge",
+          "tax",
+          "total",
+          "line_item_count",
+          "line_items",
+          "confidence_score",
+          "problems",
+          "flags",
+          "history",
+          "allowed_actions"
+        ],
+        "title": "RecordSummary"
+      },
+      "SearchOut": {
+        "properties": {
+          "today": {
+            "type": "string",
+            "title": "Today"
+          },
+          "matched": {
+            "type": "integer",
+            "title": "Matched",
+            "description": "How many records match (rows holds at most `limit`)"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/RecordRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "today",
+          "matched",
+          "rows"
+        ],
+        "title": "SearchOut"
+      },
+      "SpendGroup": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "total": {
+            "type": "number",
+            "title": "Total"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "total",
+          "count"
+        ],
+        "title": "SpendGroup"
+      },
+      "SpendOut": {
+        "properties": {
+          "today": {
+            "type": "string",
+            "title": "Today"
+          },
+          "group_by": {
+            "type": "string",
+            "title": "Group By"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/SpendGroup"
+            },
+            "type": "array",
+            "title": "Groups"
+          },
+          "grand_total": {
+            "type": "number",
+            "title": "Grand Total"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "default": "Totals mix currencies (VND, IDR, USD): the records have no currency field."
+          }
+        },
+        "type": "object",
+        "required": [
+          "today",
+          "group_by",
+          "groups",
+          "grand_total",
+          "count"
+        ],
+        "title": "SpendOut"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "WaitingItem": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "auto_approved",
+              "needs_review",
+              "pending_approval",
+              "reviewed",
+              "rejected"
+            ],
+            "title": "Status"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          },
+          "invoice_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Number"
+          },
+          "invoice_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Date"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Flags",
+            "description": "Business flag codes, e.g. duplicate, high_amount"
+          },
+          "broken_rules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Broken Rules",
+            "description": "Validation rules the record breaks"
+          },
+          "waiting_hours": {
+            "type": "number",
+            "title": "Waiting Hours"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons",
+            "description": "Why it waits: broken rules and business-check messages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "vendor",
+          "invoice_number",
+          "invoice_date",
+          "total",
+          "flags",
+          "broken_rules",
+          "waiting_hours",
+          "reasons"
+        ],
+        "title": "WaitingItem"
+      }
+    }
+  }
+}

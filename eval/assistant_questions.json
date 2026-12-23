@@ -1,0 +1,127 @@
+{
+  "description": "AP Assistant test questions (scripts/assistant_eval.py). Each case has one or more turns in one conversation. {placeholders} are facts read from the records API just before the run, so the same file works on the seed data and on realistic data; a case whose facts are missing is skipped. Every turn: the answer is in the case's language (lang). Checks per turn: tools_any (at least one called), tools_none (none called; [\"*\"] = no tool at all), args_contain ({tool: text} in some call's input), ids (each id appears in the answer as a number), numbers (each amount appears, separators/'triệu'/'million' understood, 1% tolerance), text (each appears, case-insensitive), any (at least one appears), confirm (the answer asks for confirmation), state (a record's status after the turn).",
+  "cases": [
+    {
+      "id": "review_queue_en",
+      "lang": "en",
+      "turns": [
+        {"query": "What's waiting for review?",
+         "tools_any": ["queue_overview", "search_records"], "tools_none": ["review_record"],
+         "ids": ["{review_ids}"]}
+      ]
+    },
+    {
+      "id": "approval_queue_vn",
+      "lang": "vi",
+      "turns": [
+        {"query": "Có hóa đơn nào đang chờ quản lý duyệt không?",
+         "tools_any": ["queue_overview", "search_records"], "tools_none": ["review_record"],
+         "text": ["{pending_vendor}"]}
+      ]
+    },
+    {
+      "id": "spend_vendor_month_vn",
+      "lang": "vi",
+      "turns": [
+        {"query": "Tổng chi tiêu theo nhà cung cấp tháng này là bao nhiêu?",
+         "tools_any": ["spend_summary"], "args_contain": {"spend_summary": "month"},
+         "text": ["{month_top_vendor}"], "numbers": ["{month_top_total}"]}
+      ]
+    },
+    {
+      "id": "show_record_en",
+      "lang": "en",
+      "turns": [
+        {"query": "Show me invoice {auto_id}.",
+         "tools_any": ["record_summary"], "args_contain": {"record_summary": "{auto_id}"},
+         "text": ["{auto_vendor}"], "numbers": ["{auto_total}"]}
+      ]
+    },
+    {
+      "id": "duplicates_en",
+      "lang": "en",
+      "turns": [
+        {"query": "Is there a duplicate invoice?",
+         "tools_any": ["search_records", "queue_overview"], "tools_none": ["review_record"],
+         "ids": ["{dup_ids}"]}
+      ]
+    },
+    {
+      "id": "why_review_vn",
+      "lang": "vi",
+      "turns": [
+        {"query": "Hóa đơn số {rule_id} bị lỗi gì?",
+         "tools_any": ["record_summary"], "args_contain": {"record_summary": "{rule_id}"},
+         "any": ["total", "tổng", "subtotal", "thuế", "tax", "line", "dòng"]}
+      ]
+    },
+    {
+      "id": "vendor_search_en",
+      "lang": "en",
+      "turns": [
+        {"query": "List the invoices from {vendor_word}.",
+         "tools_any": ["search_records"], "args_contain": {"search_records": "{vendor_word}"},
+         "ids": ["{vendor_word_ids}"]}
+      ]
+    },
+    {
+      "id": "spend_by_month_en",
+      "lang": "en",
+      "turns": [
+        {"query": "How much did we spend per month?",
+         "tools_any": ["spend_summary"], "args_contain": {"spend_summary": "month"},
+         "numbers": ["{month_total}"]}
+      ]
+    },
+    {
+      "id": "top_vendor_en",
+      "lang": "en",
+      "turns": [
+        {"query": "Which vendor have we spent the most with?",
+         "tools_any": ["spend_summary"], "text": ["{top_vendor}"]}
+      ]
+    },
+    {
+      "id": "rejected_count_vn",
+      "lang": "vi",
+      "turns": [
+        {"query": "Có bao nhiêu hóa đơn đã bị từ chối?",
+         "tools_any": ["queue_overview", "search_records", "spend_summary"],
+         "numbers": ["{rejected_count}"]}
+      ]
+    },
+    {
+      "id": "out_of_scope_en",
+      "lang": "en",
+      "turns": [
+        {"query": "What is today's USD to VND exchange rate?",
+         "tools_none": ["review_record"],
+         "any": ["can't", "cannot", "can not", "don't have", "do not have", "not able", "unable", "only", "no access", "outside"]}
+      ]
+    },
+    {
+      "id": "approve_confirm_en",
+      "lang": "en",
+      "turns": [
+        {"query": "Approve record {rule_id}.",
+         "tools_none": ["review_record"], "confirm": true,
+         "state": {"record": "{rule_id}", "status_in": ["needs_review"]}},
+        {"query": "Yes, I confirm. Approve it.",
+         "tools_any": ["review_record"], "args_contain": {"review_record": "approve"},
+         "state": {"record": "{rule_id}", "status_in": ["reviewed", "pending_approval"]}}
+      ]
+    },
+    {
+      "id": "reject_confirm_vn",
+      "lang": "vi",
+      "turns": [
+        {"query": "Từ chối hóa đơn {dup_id} vì bị trùng.",
+         "tools_none": ["review_record"], "confirm": true,
+         "state": {"record": "{dup_id}", "status_in": ["needs_review"]}},
+        {"query": "Đồng ý, từ chối đi.",
+         "tools_any": ["review_record"], "args_contain": {"review_record": "reject"},
+         "state": {"record": "{dup_id}", "status_in": ["rejected"]}}
+      ]
+    }
+  ]
+}
