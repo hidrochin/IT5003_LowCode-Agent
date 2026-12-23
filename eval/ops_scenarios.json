@@ -1,0 +1,684 @@
+{
+  "description": "Synthetic invoices for scripts/ops_simulate.py, drawn by dify/samples/make_ops_samples.py. Fictitious companies; labels are what is printed. review_decision is what the simulated reviewer does if the invoice reaches the review form.",
+  "seed": 2026,
+  "invoices": [
+    {
+      "id": "syn_01",
+      "image": "dify/samples/ops/syn_01.jpg",
+      "kind": "clean",
+      "duplicate_of": null,
+      "degrade": null,
+      "review_decision": "approve",
+      "note": "Clean small invoice, first from this vendor.",
+      "label": {
+        "vendor_name": "CÔNG TY TNHH VĂN PHÒNG PHẨM HOA SEN DEMO",
+        "invoice_number": "0000412",
+        "invoice_date": "2026-12-02",
+        "line_items": [
+          {
+            "description": "Giấy in A4 70gsm",
+            "quantity": 10,
+            "unit_price": 65000,
+            "amount": 650000
+          },
+          {
+            "description": "Bút bi xanh",
+            "quantity": 5,
+            "unit_price": 45000,
+            "amount": 225000
+          },
+          {
+            "description": "Bìa hồ sơ nhựa",
+            "quantity": 20,
+            "unit_price": 8000,
+            "amount": 160000
+          }
+        ],
+        "subtotal": 1035000,
+        "discount_amount": 0,
+        "service_charge": 0,
+        "tax_amount": 103500,
+        "total_amount": 1138500
+      }
+    },
+    {
+      "id": "syn_02",
+      "image": "dify/samples/ops/syn_02.jpg",
+      "kind": "clean",
+      "duplicate_of": null,
+      "degrade": null,
+      "review_decision": "approve",
+      "note": "Clean small invoice, date printed in words.",
+      "label": {
+        "vendor_name": "CÔNG TY TNHH DỊCH VỤ ẨM THỰC BÌNH MINH DEMO",
+        "invoice_number": "0001187",
+        "invoice_date": "2026-12-05",
+        "line_items": [
+          {
+            "description": "Suất ăn trưa văn phòng",
+            "quantity": 40,
+            "unit_price": 35000,
+            "amount": 1400000
+          },
+          {
+            "description": "Nước suối 500ml",
+            "quantity": 40,
+            "unit_price": 5000,
+            "amount": 200000
+          }
+        ],
+        "subtotal": 1600000,
+        "discount_amount": 0,
+        "service_charge": 0,
+        "tax_amount": 128000,
+        "total_amount": 1728000
+      }
+    },
+    {
+      "id": "syn_03",
+      "image": "dify/samples/ops/syn_03.jpg",
+      "kind": "clean",
+      "duplicate_of": null,
+      "degrade": null,
+      "review_decision": "approve",
+      "note": "Clean single-line service invoice.",
+      "label": {
+        "vendor_name": "CÔNG TY TNHH VỆ SINH CÔNG NGHIỆP ÁNH DƯƠNG DEMO",
+        "invoice_number": "0000096",
+        "invoice_date": "2026-12-01",
+        "line_items": [
+          {
+            "description": "Dịch vụ vệ sinh văn phòng tháng 11/2026",
+            "quantity": 1,
+            "unit_price": 6500000,
+            "amount": 6500000
+          }
+        ],
+        "subtotal": 6500000,
+        "discount_amount": 0,
+        "service_charge": 0,
+        "tax_amount": 520000,
+        "total_amount": 7020000
+      }
+    },
+    {
+      "id": "syn_04",
+      "image": "dify/samples/ops/syn_04.jpg",
+      "kind": "clean",
+      "duplicate_of": null,
+      "degrade": null,
+      "review_decision": "approve",
+      "note": "Clean four-line invoice.",
+      "label": {
+        "vendor_name": "CÔNG TY CỔ PHẦN GIẢI PHÁP CNTT PHƯƠNG NAM DEMO",
+        "invoice_number": "0002315",
+        "invoice_date": "2026-12-08",
+        "line_items": [
+          {
+            "description": "Chuột không dây",
+            "quantity": 10,
+            "unit_price": 180000,
+            "amount": 1800000
+          },
+          {
+            "description": "Bàn phím có dây",
+            "quantity": 10,
+            "unit_price": 250000,
+            "amount": 2500000
+          },
+          {
+            "description": "Cáp HDMI 2m",
+            "quantity": 15,
+            "unit_price": 75000,
+            "amount": 1125000
+          },
+          {
+            "description": "Dịch vụ cài đặt phần mềm",
+            "quantity": 1,
+            "unit_price": 1500000,
+            "amount": 1500000
+          }
+        ],
+        "subtotal": 6925000,
+        "discount_amount": 0,
+        "service_charge": 0,
+        "tax_amount": 692500,
+        "total_amount": 7617500
+      }
+    },
+    {
+      "id": "syn_05",
+      "image": "dify/samples/ops/syn_05.jpg",
+      "kind": "clean",
+      "duplicate_of": null,
+      "degrade": null,
+      "review_decision": "approve",
+      "note": "Second invoice from a known vendor.",
+      "label": {
+        "vendor_name": "CÔNG TY TNHH VĂN PHÒNG PHẨM HOA SEN DEMO",
+        "invoice_number": "0000431",
+        "invoice_date": "2026-12-12",
+        "line_items": [
+          {
+            "description": "Sổ tay A5",
+            "quantity": 30,
+            "unit_price": 25000,
+            "amount": 750000
+          },
+          {
+            "description": "Kẹp giấy",
+            "quantity": 10,
+            "unit_price": 12000,
+            "amount": 120000
+          }
+        ],
+        "subtotal": 870000,
+        "discount_amount": 0,
+        "service_charge": 0,
+        "tax_amount": 87000,
+        "total_amount": 957000
+      }
+    },
+    {
+      "id": "syn_06",
+      "image": "dify/samples/ops/syn_06.jpg",
+      "kind": "high_amount",
+      "duplicate_of": null,
+      "degrade": null,
+      "review_decision": "approve",
+      "note": "Above the approval threshold: manager signs off.",
+      "label": {
+        "vendor_name": "CÔNG TY TNHH THIẾT BỊ VĂN PHÒNG MINH AN DEMO",
+        "invoice_number": "0001802",
+        "invoice_date": "2026-12-09",
+        "line_items": [
+          {
+            "description": "Máy photocopy đa năng MC-2050",
+            "quantity": 1,
+            "unit_price": 38500000,
+            "amount": 38500000
+          },
+          {
+            "description": "Hợp đồng bảo trì 12 tháng",
+            "quantity": 1,
+            "unit_price": 4800000,
+            "amount": 4800000
+          }
+        ],
+        "subtotal": 43300000,
+        "discount_amount": 0,
+        "service_charge": 0,
+        "tax_amount": 4330000,
+        "total_amount": 47630000
+      }
+    },
+    {
+      "id": "syn_07",
+      "image": "dify/samples/ops/syn_07.jpg",
+      "kind": "high_amount",
+      "duplicate_of": null,
+      "degrade": null,
+      "review_decision": "approve",
+      "note": "Above the approval threshold: manager signs off.",
+      "label": {
+        "vendor_name": "CÔNG TY TNHH VẬN TẢI THÀNH ĐẠT DEMO",
+        "invoice_number": "0000758",
+        "invoice_date": "2026-12-10",
+        "line_items": [
+          {
+            "description": "Cước vận chuyển Hà Nội - TP.HCM (container 20ft)",
+            "quantity": 2,
+            "unit_price": 12500000,
+            "amount": 25000000
+          },
+          {
+            "description": "Phí bốc xếp",
+            "quantity": 2,
+            "unit_price": 1200000,
+            "amount": 2400000
+          }
+        ],
+        "subtotal": 27400000,
+        "discount_amount": 0,
+        "service_charge": 0,
+        "tax_amount": 2192000,
+        "total_amount": 29592000
+      }
+    },
+    {
+      "id": "syn_08",
+      "image": "dify/samples/ops/syn_08.jpg",
+      "kind": "high_amount",
+      "duplicate_of": null,
+      "degrade": null,
+      "review_decision": "approve",
+      "note": "Large IT purchase: manager signs off.",
+      "label": {
+        "vendor_name": "CÔNG TY CỔ PHẦN GIẢI PHÁP CNTT PHƯƠNG NAM DEMO",
+        "invoice_number": "0002342",
+        "invoice_date": "2026-12-15",
+        "line_items": [
+          {
+            "description": "Máy chủ rack 1U SR-310",
+            "quantity": 2,
+            "unit_price": 52000000,
+            "amount": 104000000
+          },
+          {
+            "description": "Ổ cứng SSD 1.92TB",
+            "quantity": 4,
+            "unit_price": 6750000,
+            "amount": 27000000
+          }
+        ],
+        "subtotal": 131000000,
+        "discount_amount": 0,
+        "service_charge": 0,
+        "tax_amount": 13100000,
+        "total_amount": 144100000
+      }
+    },
+    {
+      "id": "syn_09",
+      "image": "dify/samples/ops/syn_09.jpg",
+      "kind": "printed_line_error",
+      "duplicate_of": null,
+      "degrade": null,
+      "review_decision": "reject",
+      "note": "Printed line amount is wrong (6 x 2,850,000 = 17,100,000, printed 17,500,000): a rule flags it; the reviewer returns it to the vendor.",
+      "label": {
+        "vendor_name": "CÔNG TY TNHH DỊCH VỤ ẨM THỰC BÌNH MINH DEMO",
+        "invoice_number": "0001203",
+        "invoice_date": "2026-12-18",
+        "line_items": [
+          {
+            "description": "Tiệc tất niên - set menu",
+            "quantity": 6,
+            "unit_price": 2850000,
+            "amount": 17500000
+          },
+          {
+            "description": "Bia lon",
+            "quantity": 10,
+            "unit_price": 420000,
+            "amount": 4200000
+          }
+        ],
+        "subtotal": 21700000,
+        "discount_amount": 0,
+        "service_charge": 0,
+        "tax_amount": 1736000,
+        "total_amount": 23436000
+      }
+    },
+    {
+      "id": "syn_10",
+      "image": "dify/samples/ops/syn_10.jpg",
+      "kind": "printed_total_error",
+      "duplicate_of": null,
+      "degrade": null,
+      "review_decision": "reject",
+      "note": "Printed grand total is 44,000 too high: a rule flags it; returned to the vendor.",
+      "label": {
+        "vendor_name": "CÔNG TY TNHH VỆ SINH CÔNG NGHIỆP ÁNH DƯƠNG DEMO",
+        "invoice_number": "0000104",
+        "invoice_date": "2026-12-16",
+        "line_items": [
+          {
+            "description": "Giặt thảm văn phòng",
+            "quantity": 120,
+            "unit_price": 25000,
+            "amount": 3000000
+          },
+          {
+            "description": "Vệ sinh kính mặt ngoài tòa nhà",
+            "quantity": 1,
+            "unit_price": 2200000,
+            "amount": 2200000
+          }
+        ],
+        "subtotal": 5200000,
+        "discount_amount": 0,
+        "service_charge": 0,
+        "tax_amount": 416000,
+        "total_amount": 5660000
+      }
+    },
+    {
+      "id": "syn_11",
+      "image": "dify/samples/ops/syn_11.jpg",
+      "kind": "duplicate",
+      "duplicate_of": "syn_01",
+      "degrade": "photo",
+      "review_decision": "reject",
+      "note": "The same invoice as syn_01, photographed again (tilt, blur, JPEG).",
+      "label": {
+        "vendor_name": "CÔNG TY TNHH VĂN PHÒNG PHẨM HOA SEN DEMO",
+        "invoice_number": "0000412",
+        "invoice_date": "2026-12-02",
+        "line_items": [
+          {
+            "description": "Giấy in A4 70gsm",
+            "quantity": 10,
+            "unit_price": 65000,
+            "amount": 650000
+          },
+          {
+            "description": "Bút bi xanh",
+            "quantity": 5,
+            "unit_price": 45000,
+            "amount": 225000
+          },
+          {
+            "description": "Bìa hồ sơ nhựa",
+            "quantity": 20,
+            "unit_price": 8000,
+            "amount": 160000
+          }
+        ],
+        "subtotal": 1035000,
+        "discount_amount": 0,
+        "service_charge": 0,
+        "tax_amount": 103500,
+        "total_amount": 1138500
+      }
+    },
+    {
+      "id": "syn_12",
+      "image": "dify/samples/ops/syn_12.jpg",
+      "kind": "duplicate",
+      "duplicate_of": "syn_07",
+      "degrade": "noise",
+      "review_decision": "reject",
+      "note": "The same invoice as syn_07 re-scanned (noise, slight tilt).",
+      "label": {
+        "vendor_name": "CÔNG TY TNHH VẬN TẢI THÀNH ĐẠT DEMO",
+        "invoice_number": "0000758",
+        "invoice_date": "2026-12-10",
+        "line_items": [
+          {
+            "description": "Cước vận chuyển Hà Nội - TP.HCM (container 20ft)",
+            "quantity": 2,
+            "unit_price": 12500000,
+            "amount": 25000000
+          },
+          {
+            "description": "Phí bốc xếp",
+            "quantity": 2,
+            "unit_price": 1200000,
+            "amount": 2400000
+          }
+        ],
+        "subtotal": 27400000,
+        "discount_amount": 0,
+        "service_charge": 0,
+        "tax_amount": 2192000,
+        "total_amount": 29592000
+      }
+    },
+    {
+      "id": "syn_13",
+      "image": "dify/samples/ops/syn_13.jpg",
+      "kind": "future_date",
+      "duplicate_of": null,
+      "degrade": null,
+      "review_decision": "reject",
+      "note": "Dated in the future (vendor typo): flagged, returned to the vendor.",
+      "label": {
+        "vendor_name": "CÔNG TY TNHH IN ẤN HẢI ÂU DEMO",
+        "invoice_number": "0000533",
+        "invoice_date": "2027-02-15",
+        "line_items": [
+          {
+            "description": "In danh thiếp",
+            "quantity": 20,
+            "unit_price": 90000,
+            "amount": 1800000
+          },
+          {
+            "description": "In tờ rơi A5",
+            "quantity": 2000,
+            "unit_price": 1200,
+            "amount": 2400000
+          }
+        ],
+        "subtotal": 4200000,
+        "discount_amount": 0,
+        "service_charge": 0,
+        "tax_amount": 420000,
+        "total_amount": 4620000
+      }
+    },
+    {
+      "id": "syn_14",
+      "image": "dify/samples/ops/syn_14.jpg",
+      "kind": "no_invoice_number",
+      "duplicate_of": null,
+      "degrade": null,
+      "review_decision": "approve",
+      "note": "A café receipt with no invoice number and no VAT line: the number must stay null.",
+      "label": {
+        "vendor_name": "QUÁN CÀ PHÊ GÓC PHỐ DEMO",
+        "invoice_number": null,
+        "invoice_date": "2026-12-19",
+        "line_items": [
+          {
+            "description": "Cà phê sữa đá",
+            "quantity": 4,
+            "unit_price": 29000,
+            "amount": 116000
+          },
+          {
+            "description": "Trà đào",
+            "quantity": 2,
+            "unit_price": 35000,
+            "amount": 70000
+          },
+          {
+            "description": "Bánh mì",
+            "quantity": 3,
+            "unit_price": 25000,
+            "amount": 75000
+          }
+        ],
+        "subtotal": 261000,
+        "discount_amount": 0,
+        "service_charge": 0,
+        "tax_amount": null,
+        "total_amount": 261000
+      }
+    },
+    {
+      "id": "syn_15",
+      "image": "dify/samples/ops/syn_15.jpg",
+      "kind": "degraded",
+      "duplicate_of": null,
+      "degrade": "blur",
+      "review_decision": "approve",
+      "note": "Blurred scan.",
+      "label": {
+        "vendor_name": "CÔNG TY TNHH VẬN TẢI THÀNH ĐẠT DEMO",
+        "invoice_number": "0000771",
+        "invoice_date": "2026-12-17",
+        "line_items": [
+          {
+            "description": "Phí giao hàng nội thành",
+            "quantity": 25,
+            "unit_price": 30000,
+            "amount": 750000
+          },
+          {
+            "description": "Phí lưu kho",
+            "quantity": 5,
+            "unit_price": 150000,
+            "amount": 750000
+          }
+        ],
+        "subtotal": 1500000,
+        "discount_amount": 0,
+        "service_charge": 0,
+        "tax_amount": 120000,
+        "total_amount": 1620000
+      }
+    },
+    {
+      "id": "syn_16",
+      "image": "dify/samples/ops/syn_16.jpg",
+      "kind": "degraded",
+      "duplicate_of": null,
+      "degrade": "noise_skew",
+      "review_decision": "approve",
+      "note": "Noisy, skewed scan.",
+      "label": {
+        "vendor_name": "CÔNG TY TNHH IN ẤN HẢI ÂU DEMO",
+        "invoice_number": "0000518",
+        "invoice_date": "2026-12-11",
+        "line_items": [
+          {
+            "description": "In catalogue 20 trang",
+            "quantity": 300,
+            "unit_price": 18500,
+            "amount": 5550000
+          },
+          {
+            "description": "Thiết kế mẫu",
+            "quantity": 1,
+            "unit_price": 1500000,
+            "amount": 1500000
+          }
+        ],
+        "subtotal": 7050000,
+        "discount_amount": 0,
+        "service_charge": 0,
+        "tax_amount": 705000,
+        "total_amount": 7755000
+      }
+    },
+    {
+      "id": "syn_17",
+      "image": "dify/samples/ops/syn_17.jpg",
+      "kind": "degraded",
+      "duplicate_of": null,
+      "degrade": "lowres",
+      "review_decision": "approve",
+      "note": "Low-resolution image (420 px wide).",
+      "label": {
+        "vendor_name": "CÔNG TY CỔ PHẦN GIẢI PHÁP CNTT PHƯƠNG NAM DEMO",
+        "invoice_number": "0002367",
+        "invoice_date": "2026-12-20",
+        "line_items": [
+          {
+            "description": "Gia hạn tên miền .vn",
+            "quantity": 1,
+            "unit_price": 750000,
+            "amount": 750000
+          },
+          {
+            "description": "Hosting doanh nghiệp",
+            "quantity": 1,
+            "unit_price": 3600000,
+            "amount": 3600000
+          },
+          {
+            "description": "Chứng chỉ SSL",
+            "quantity": 1,
+            "unit_price": 1200000,
+            "amount": 1200000
+          }
+        ],
+        "subtotal": 5550000,
+        "discount_amount": 0,
+        "service_charge": 0,
+        "tax_amount": 555000,
+        "total_amount": 6105000
+      }
+    },
+    {
+      "id": "syn_18",
+      "image": "dify/samples/ops/syn_18.jpg",
+      "kind": "degraded",
+      "duplicate_of": null,
+      "degrade": "skew",
+      "review_decision": "approve",
+      "note": "Phone photo at a 4 degree angle; just under the approval threshold.",
+      "label": {
+        "vendor_name": "CÔNG TY TNHH THIẾT BỊ VĂN PHÒNG MINH AN DEMO",
+        "invoice_number": "0001825",
+        "invoice_date": "2026-12-21",
+        "line_items": [
+          {
+            "description": "Ghế xoay văn phòng",
+            "quantity": 6,
+            "unit_price": 1650000,
+            "amount": 9900000
+          },
+          {
+            "description": "Bàn làm việc 1m2",
+            "quantity": 3,
+            "unit_price": 2400000,
+            "amount": 7200000
+          }
+        ],
+        "subtotal": 17100000,
+        "discount_amount": 0,
+        "service_charge": 0,
+        "tax_amount": 1710000,
+        "total_amount": 18810000
+      }
+    },
+    {
+      "id": "syn_19",
+      "image": "dify/samples/ops/syn_19.jpg",
+      "kind": "discount",
+      "duplicate_of": null,
+      "degrade": null,
+      "review_decision": "approve",
+      "note": "Trade discount (chiết khấu 5%) before VAT.",
+      "label": {
+        "vendor_name": "CÔNG TY TNHH DỊCH VỤ ẨM THỰC BÌNH MINH DEMO",
+        "invoice_number": "0001219",
+        "invoice_date": "2026-12-14",
+        "line_items": [
+          {
+            "description": "Bánh trung thu hộp 4 cái",
+            "quantity": 50,
+            "unit_price": 320000,
+            "amount": 16000000
+          }
+        ],
+        "subtotal": 16000000,
+        "discount_amount": 800000,
+        "service_charge": 0,
+        "tax_amount": 1216000,
+        "total_amount": 16416000
+      }
+    },
+    {
+      "id": "syn_20",
+      "image": "dify/samples/ops/syn_20.jpg",
+      "kind": "degraded_high_amount",
+      "duplicate_of": null,
+      "degrade": "heavy",
+      "review_decision": "approve",
+      "note": "Blurred, noisy, low-resolution scan above the approval threshold.",
+      "label": {
+        "vendor_name": "CÔNG TY TNHH VẬN TẢI THÀNH ĐẠT DEMO",
+        "invoice_number": "0000790",
+        "invoice_date": "2026-12-22",
+        "line_items": [
+          {
+            "description": "Thuê xe tải 5 tấn",
+            "quantity": 10,
+            "unit_price": 2300000,
+            "amount": 23000000
+          }
+        ],
+        "subtotal": 23000000,
+        "discount_amount": 0,
+        "service_charge": 0,
+        "tax_amount": 1840000,
+        "total_amount": 24840000
+      }
+    }
+  ]
+}
