@@ -164,7 +164,7 @@ Gemini run once a key exists (only public data goes to the cloud; never `inbox_o
   prompts, validator and eval stay frozen; the extras never change the benchmark numbers.
   Waves: 1 = B + data model (23–24 Dec) · 2 = A, F, D in parallel (24–28 Dec) · 3 = integration
   (29–30 Dec) · report 31 Dec–10 Jan · final run 11–12 Jan.
-- **Wave 1 + 2 done 23–24 Dec (uncommitted; 388 tests):** `src/business.py`, `src/stats.py`,
+- **Wave 1 + 2 done 23–24 Dec (committed, except the Dify workflow DSL — see wave 3A):** `src/business.py`, `src/stats.py`,
   `src/deps.py`, `src/routers/{checks,query,dashboard}.py` (new endpoints: `/checks`, `/stats`,
   `/query/{records,records/{id},spend,queues}`, `/dashboard`); records statuses add
   `pending_approval`/`rejected`, columns `business_flags`/`review_log`. Dify: "Invoice Extraction
@@ -173,10 +173,37 @@ Gemini run once a key exists (only public data goes to the cloud; never `inbox_o
   `invoice-records`, `docs/ap_assistant.md`), Ollama plugin `langgenius/ollama` 1.0.5 installed,
   qwen3.5-9b-24k is the workspace default (Ollama caps context at 16k on this Mac). Assistant
   dry run 13/13 (made-up data). Synthetic sample invoice `dify/samples/` (fictitious, marked SAMPLE).
-- **Wave 3 (24 Dec, running):** 3A harden workflow (bad reviewer input, PATCH checks, timeout);
-  3B ops simulation (synthetic VN-style invoices + CORD through Dify with simulated reviewer/
-  manager → straight-through rate, corrections, escaped errors); 3R report Ch. 4 with final
-  numbers. After 3A+3B: full ops run → assistant eval on that data → PoC chapter.
+- **Wave 3 status at end of session 24 Dec (resume here):**
+  - Committed (each commit passes tests alone): 277a9de dataset freeze · 16c2e7c business checks
+    · c7bbdcd AP Assistant · 8c37f1a dashboard · 4622d10 CLAUDE.md · 6e947eb report draft ·
+    074ed6e synthetic samples + ops simulation. Not pushed.
+  - **3R done:** report Ch. 4 VN text with final numbers (49 pages, 33 placeholders, 9 of them in
+    the empty PoC chapter "5b"). VN composition verified: 7 Vietnamese-language (vn_001, 010,
+    012, 016–019), 11 English export invoices. Open user question: PoC as its own chapter
+    (recommended, renumber to Ch. 6) or merged into Ch. 5. `report/report.pdf` is not tracked.
+  - **3B done:** `dify/samples/make_ops_samples.py` (20 fictitious VN VAT invoices "… DEMO",
+    marked SAMPLE; labels in `eval/ops_scenarios.json`), `scripts/ops_simulate.py`,
+    `docs/ops_simulation.md`. Dry run of 11 invoices covered all 4 paths; already shows escaped
+    errors (degraded high-amount scan and a 420 px image auto/manager-approved with wrong fields).
+    Full run NOT done yet.
+  - **3A (workflow hardening) was STILL RUNNING when the session ended** — uncommitted:
+    `dify/invoice_workflow.yml`, `dify/build_workflow.py`, `docs/dify_workflow.md`,
+    `tests/test_dify_dsl.py`. Goals: bad reviewer input loops back to the form (VN money
+    formats tolerated), every PATCH result checked (→ `status: error` output), timeout path
+    tested with a short timeout and then **restored to 3 days**. At session end Dify had 1 temp
+    API key, 11 test runs and 7 test records (3A's tests in progress; 3B's early reset deleted
+    one 3A row by mistake). Tomorrow: if 3A didn't report, check `git status`/`git diff` of
+    those files, `uv run pytest`, that the published app has the 3-day timeout, then finish the
+    remaining 3A items and clean up (temp API keys in Dify `api_tokens`, test runs/uploads,
+    test records — `ops_simulate.py reset` handles only simulation rows).
+  - **Next, in order:** (1) finish/verify 3A → commit "Harden Dify review workflow" ·
+    (2) move `data/records/cache` aside (e.g. `cache.bak-20261224`) so timings are real ·
+    (3) `uv run python scripts/ops_simulate.py run --reset` (~10–15 min; leaves records for the
+    dashboard) · (4) assistant eval on that data: `uv run python scripts/assistant_eval.py run`
+    (docs/ap_assistant.md) · (5) PoC chapter (business checks, review forms, dashboard
+    screenshot, assistant, ops-sim numbers incl. escaped errors) · (6) rerun A/B + planted from
+    cache after committing, for a clean commit hash in results · (7) user's final UI
+    click-through (docs/dify_workflow.md §0–3, docs/ap_assistant.md).
 - Installed Dify 1.21 has native nodes: human-input (form fields with defaults from variables,
   action buttons, delivery to the initiator or by email, timeout), trigger-schedule,
   trigger-webhook, agent/agent_v2, MCP tools.
