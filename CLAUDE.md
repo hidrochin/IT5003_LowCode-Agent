@@ -133,6 +133,54 @@ freeze dataset → rerun `uv run python -m eval.evaluate --runs 3` and
 `uv run python -m eval.planted --subset all --seed 0` → report tables + resume the report →
 Gemini run once a key exists (only public data goes to the cloud; never `inbox_own`).
 
+## Update 23 Dec 2026 (supersedes the "waiting on the user" list above)
+
+- **Dataset FROZEN 23 Dec: 48 records = 18 VN (easy 5, hard 13) + 30 CORD.** All 18 VN labels
+  approved by the user. sha256: ground_truth.json 1a814cbe…, local/ground_truth_vn.json
+  a875b195… `EXPECTED_VN = 18` in both scripts.
+- **FINAL results (frozen set, qwen3.5-9b-24k, prompt v1; report inputs):** A/B
+  `results/20261223-233529_qwen3.5-9b-24k/`, planted `results/20261223-233828_planted_qwen3.5-9b-24k/`
+  → `uv run python report/make_tables.py qwen=<ab> qwenpl=<planted>` (done 23 Dec). Commit was
+  "dirty" (wave work in the tree; extraction code unchanged) — rerun both after committing for a
+  clean hash (seconds, all cached). Runs identical. Pooled: invalid 14.6% → 10.4%, field acc
+  80.3% → 80.1%, regression 0.3% (6/1724; 0 on unflagged). VN: invalid 38.9% → 27.8% (date-format
+  3 → 0), field acc 65.6% → 65.3%, critical 55.6% both, corrected 3 / regressed 6 (vn_002 again),
+  +0.44 calls, +761 tokens, +4.4 s. Planted: 115 trials, repaired 97.4% (CORD 90/90, VN 22/25),
+  consistent-but-wrong 1, unresolved 2, GT regression 1/1254.
+- **VN set = 18, accepted by the user** (not 25; more may come later). Batch 2 imported as
+  vn_015–023; vn_021 (lower-res duplicate of vn_014) and vn_023 (189×267 thumbnail) dropped
+  (import-map entries kept). vn_015–020, 022 Claude-corrected, all rule-consistent, **awaiting the
+  user's approval**. User decided: total = invoice value, not the balance after an advance
+  payment (vn_015, vn_022); vn_016 vendor taken from the logo, as the name line is masked (both in docs/vn_labeling.md).
+  User approved vn_011/012/014.
+- Dify Logs: the vn_002 test run, its node executions and its upload were deleted (DB + storage).
+  Records DB `data/records/records.db` is empty.
+- Dify UI click-through is deferred to the final run (Claude tests by code until then).
+- **Scope extension (user decision, overrides "stretch work only after Phase 6"):** a
+  production-PoC layer on top of the frozen extraction — B business checks (duplicate, high
+  amount → manager approval, date checks; `src/business.py`, `POST /checks`, `GET /stats`), A
+  Dify Human Input review + manager-approval forms, F ops dashboard, D AP-assistant agent in Dify
+  (needs Dify's official Ollama model-provider plugin; none installed yet). The extraction,
+  prompts, validator and eval stay frozen; the extras never change the benchmark numbers.
+  Waves: 1 = B + data model (23–24 Dec) · 2 = A, F, D in parallel (24–28 Dec) · 3 = integration
+  (29–30 Dec) · report 31 Dec–10 Jan · final run 11–12 Jan.
+- **Wave 1 + 2 done 23–24 Dec (uncommitted; 388 tests):** `src/business.py`, `src/stats.py`,
+  `src/deps.py`, `src/routers/{checks,query,dashboard}.py` (new endpoints: `/checks`, `/stats`,
+  `/query/{records,records/{id},spend,queues}`, `/dashboard`); records statuses add
+  `pending_approval`/`rejected`, columns `business_flags`/`review_log`. Dify: "Invoice Extraction
+  Agent" = 20 nodes with v2 Human Input review + manager forms (pause → `POST /v1/form/human_input/
+  <token>` resumes); "AP Assistant" agent-chat app (`dify/ap_assistant.yml`, custom tool
+  `invoice-records`, `docs/ap_assistant.md`), Ollama plugin `langgenius/ollama` 1.0.5 installed,
+  qwen3.5-9b-24k is the workspace default (Ollama caps context at 16k on this Mac). Assistant
+  dry run 13/13 (made-up data). Synthetic sample invoice `dify/samples/` (fictitious, marked SAMPLE).
+- **Wave 3 (24 Dec, running):** 3A harden workflow (bad reviewer input, PATCH checks, timeout);
+  3B ops simulation (synthetic VN-style invoices + CORD through Dify with simulated reviewer/
+  manager → straight-through rate, corrections, escaped errors); 3R report Ch. 4 with final
+  numbers. After 3A+3B: full ops run → assistant eval on that data → PoC chapter.
+- Installed Dify 1.21 has native nodes: human-input (form fields with defaults from variables,
+  action buttons, delivery to the initiator or by email, timeout), trigger-schedule,
+  trigger-webhook, agent/agent_v2, MCP tools.
+
 ## Core principles
 
 - **Scope discipline.** One model for results (Gemini Flash free tier), one correction loop, one
