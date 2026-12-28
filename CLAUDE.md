@@ -214,10 +214,10 @@ Gemini run once a key exists (only public data goes to the cloud; never `inbox_o
   Name, student ID, class and supervisor are in `report/personal.tex` (gitignored: the repo is public;
   `personal.example.tex` is the fallback). Never write them into a tracked file. No Gemini run (cost).
 - **HUST format:** SoICT's internship guide asks for form **SICT.QT08.BM02** (assigned work, results,
-  self-assessment; uploaded on qldt.hust.edu.vn). It is page i of the report, in English. SoICT has no
-  long internship template (its LaTeX template is for graduation theses). Phone, email, dates and
-  signature are dotted lines for the user to fill in.
-- **Report structure:** 00_front (form), 01 introduction, 02 company, 03 work + timeline, 04
+  self-assessment; uploaded on qldt.hust.edu.vn). It was page i of the report until the user had it removed (28 Dec);
+  the old page is in git history (`report/chapters/00_front.tex`). SoICT has no
+  long internship template (its LaTeX template is for graduation theses).
+- **Report structure:** 00_abstract, 01 introduction, 02 company, 03 work + timeline, 04
   background, 05 design, 06 evaluation, 07 Dify (26-node workflow), 08 PoC, 09 self-assessment, 10
   conclusion, appendix_results, appendix. `make_tables.py` now also reads `_ops` and `_assistant`
   dirs (`DEFAULT_OPS_DIR`, `DEFAULT_ASSISTANT_DIR`). refs.bib is verified.
@@ -230,12 +230,10 @@ Gemini run once a key exists (only public data goes to the cloud; never `inbox_o
   on mostly-VND totals; one vendor listed twice after a misread accent. Both are in Ch. 8.
 - **Report is complete:** `\finaldrafttrue`, 0 placeholders, form screenshots taken from the published web
   app. Optional: a Studio canvas screenshot saved as `report/figures/studio_canvas.png` appears in Ch. 7
-  on the next build. Left: the user's check, the handwritten form fields, commit.
+  on the next build. Left: the user's check.
 - `data/records/cache.bak-20261224` is the old API cache (kept). The records DB holds the 50
   simulation records (for the dashboard and the assistant).
-- **Drafted by Claude, for the user to check:** Ch. 9 (self-assessment), the division-of-work table in
-  Ch. 3, the AI-use statement (App. E).
-
+- **Drafted by Claude, for the user to check:** Ch. 9 (self-assessment), Ch. 2.3 (supervision).
 - **Second model (user's decision, 28 Dec): `gemma4-12b-32k` compared with qwen** instead of Gemini (paid,
   outside the budget). A/B `results/20261228-232138_gemma4-12b-32k/`, planted
   `results/20261228-232139_planted_gemma4-12b-32k/` (clean commit 73d7e49; both in `DEFAULT_DIRS`). Single-pass field
@@ -247,6 +245,21 @@ Gemini run once a key exists (only public data goes to the cloud; never `inbox_o
   `DEFAULT_*` dirs), `changed_fields` in `src/schema.py`, `one_payload` in `src/deps.py`, ruff
   (`uv run ruff check .`) and `.github/workflows/tests.yml`. 449 tests. Checked live through Dify.
 - Commit messages: no attribution lines (the user's global rule).
+
+## Status at the end of the session, 28 Dec 2026 (resume here)
+
+- **Everything planned is built.** Report: 62 pages, builds with no placeholders. 449 tests pass, ruff is clean.
+- **Next: the user reads the report on 29 Dec and sends corrections.** Apply them, rebuild with
+  `tectonic report/report.tex`, check the changed pages by eye. The PDF is not in the repo; the user sends it directly.
+- **Decided by the user on 28 Dec, keep it this way:** no school form page; internship period 25 Sep 2026 to
+  15 Jan 2027 (cover, Ch. 1, Ch. 3.2); no "Who did what" section, no "Use of AI Tools" appendix, no AI-assistant
+  bullets in Ch. 9. The labeling protocol in Ch. 6 still says that Claude corrected the pre-labels: it is part of the
+  method and of a stated threat to validity.
+- **Timeline facts:** first proposal 11 Oct (`internship_project_plan.tex`), fast-track plan 15 Dec, first commit
+  16 Dec. The dates in Table 3.1 are real; don't move them.
+- **Open questions for the user:** other work between 25 Sep and 15 Dec to add to Ch. 3 (never invent it);
+  whether to push. Local commits are not on GitHub yet (`git log origin/main..HEAD`); the push includes
+  `.github/workflows/`, which may need a token with workflow permission, and the workflow has never run on GitHub.
 
 ## Core principles
 
