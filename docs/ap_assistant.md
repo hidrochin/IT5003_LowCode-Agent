@@ -92,6 +92,13 @@ actor `assistant-eval`), but they stay in the records' `review_log`.
 
 ## Results so far
 
+Final run, 28 Dec 2026, on the 50 simulation records plus the demo seed (`run --seed`): **13/13
+passed** (8/8 English, 5/5 Vietnamese), median 10.6 s per case, range 1.6–30.2 s
+(`results/20261228-222241_assistant/`). Without the seed, 6 cases are skipped because the simulation
+leaves both queues empty; the other 7 passed (`results/20261228-221921_assistant/`). Reading the
+answers showed two problems the string checks miss: a `$` sign on totals that are mostly VND, and one
+vendor listed twice because the extraction misread an accent.
+
 Dry run, 24 Dec 2026, demo seed, `qwen3.5-9b-24k` local: **13/13 passed** (8/8 English, 5/5
 Vietnamese), median 23 s per case (`results/20261224-002004_assistant/`). The first dry run
 (same day) also chose every tool correctly but answered 4 of 8 English questions in Vietnamese;

@@ -87,6 +87,14 @@ uv run python scripts/ops_simulate.py reset           # remove the simulation's 
 - **Duplicates:** re-submitted, flagged, rejected, and false duplicate flags.
 - **Cost per invoice:** model calls, tokens and model latency as recorded at extraction.
 
+## Full run, 28 Dec 2026
+
+`results/20261228-221708_ops/`, empty cache, 50 invoices, no errors: straight-through 82% (41/50);
+6 reviewed (5 rejected), 3 manager only; both duplicates, the future date and both printed errors
+were caught. Of 44 records approved without a review, 17 (38.6%) had a wrong field, 5 a wrong amount,
+3 a wrong invoice number or total. The clearest case is syn_15 (blurred): every amount read 1,000
+times too small, so the arithmetic holds and it was auto-approved. 9.9 s machine time per invoice.
+
 ## Limitations
 
 - The people are simulated and perfect; real reviewers miss things and take minutes, not

@@ -208,6 +208,34 @@ Gemini run once a key exists (only public data goes to the cloud; never `inbox_o
   action buttons, delivery to the initiator or by email, timeout), trigger-schedule,
   trigger-webhook, agent/agent_v2, MCP tools.
 
+## Update 28 Dec 2026 (supersedes the wave-3 "Next, in order" list above)
+
+- **Decided by the user:** no slides, only the report; it is an **internship report in English**.
+  Name, student ID, class and supervisor are in `report/personal.tex` (gitignored: the repo is public;
+  `personal.example.tex` is the fallback). Never write them into a tracked file. No Gemini run (cost).
+- **HUST format:** SoICT's internship guide asks for form **SICT.QT08.BM02** (assigned work, results,
+  self-assessment; uploaded on qldt.hust.edu.vn). It is page i of the report, in English. SoICT has no
+  long internship template (its LaTeX template is for graduation theses). Phone, email, dates and
+  signature are dotted lines for the user to fill in.
+- **Report structure:** 00_front (form), 01 introduction, 02 company, 03 work + timeline, 04
+  background, 05 design, 06 evaluation, 07 Dify (26-node workflow), 08 PoC, 09 self-assessment, 10
+  conclusion, appendix_results, appendix. `make_tables.py` now also reads `_ops` and `_assistant`
+  dirs (`DEFAULT_OPS_DIR`, `DEFAULT_ASSISTANT_DIR`). refs.bib is verified.
+- **Final result dirs:** A/B `results/20261228-220908_qwen3.5-9b-24k/`, planted
+  `results/20261228-220909_planted_qwen3.5-9b-24k/` (clean commit 7e2efd9, numbers unchanged), ops
+  `results/20261228-221708_ops/`: 50 invoices, 0 errors, straight-through 82% (41/50), escaped any
+  field 38.6% (17/44), critical 3/44, all planned problems caught, 9.9 s per invoice.
+- **Assistant evaluation done:** `results/20261228-222241_assistant/` (`run --seed`: simulation records +
+  9 temporary demo records): 13/13 (en 8/8, vi 5/5), median 10.6 s. Two problems the string checks miss: "$"
+  on mostly-VND totals; one vendor listed twice after a misread accent. Both are in Ch. 8.
+- **Report is complete:** `\finaldrafttrue`, 0 placeholders, form screenshots taken from the published web
+  app. Optional: a Studio canvas screenshot saved as `report/figures/studio_canvas.png` appears in Ch. 7
+  on the next build. Left: the user's check, the handwritten form fields, commit.
+- `data/records/cache.bak-20261224` is the old API cache (kept). The records DB holds the 50
+  simulation records (for the dashboard and the assistant).
+- **Drafted by Claude, for the user to check:** Ch. 9 (self-assessment), the division-of-work table in
+  Ch. 3, the AI-use statement (App. E).
+
 ## Core principles
 
 - **Scope discipline.** One model for results (Gemini Flash free tier), one correction loop, one
@@ -276,7 +304,7 @@ eval/
   metrics.py            # accuracy, critical-field, correction-success, regression, invalid, cost
   evaluate.py           # A/B benchmark CLI, one command
 tests/                  # pytest: validator, agent loop (fake LLM), normalization, metrics
-report/                 # thesis report (LaTeX): report.tex, chapters/, refs.bib, make_tables.py,
+report/                 # internship report (LaTeX): report.tex, chapters/, refs.bib, make_tables.py,
                         #   generated/ (tables + \res values from results/*/summary.json)
 ```
 

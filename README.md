@@ -6,9 +6,10 @@ vận hành doanh nghiệp* ("Building a low-code AI agent platform to automate 
 The agent reads an invoice or receipt image (mainly Vietnamese) with a vision LLM. It checks the
 result with five deterministic rules and asks the model to revise only the fields that break a
 rule. It runs as a FastAPI service, used from the open-source low-code platform
-[Dify](https://github.com/langgenius/dify) through a Custom Tool.
+[Dify](https://github.com/langgenius/dify).
 
-The full spec is in `Fast-Track Internship Project Plan.pdf`.
+A Dify workflow puts the agent into an accounts-payable process: business checks (duplicates, high
+amounts, dates), a review form, a manager-approval form, a dashboard and a chat assistant.
 
 ## How it works
 
@@ -42,32 +43,52 @@ uv run python -m eval.evaluate  # A/B benchmark: single pass vs self-correction
 ```
 
 To run the API next to Dify (Dify itself is started from its own `docker/` folder), see
-[docs/dify_spike.md](docs/dify_spike.md):
+[docs/dify_workflow.md](docs/dify_workflow.md):
 
 ```bash
-docker compose up -d --build
+docker compose up -d --build    # API on :8000, dashboard at http://localhost:8000/dashboard
+```
+
+With Dify running:
+
+```bash
+uv run python scripts/ops_simulate.py run --reset   # 50 invoices through the whole workflow
+uv run python scripts/assistant_eval.py run --seed  # chat assistant test cases
 ```
 
 ## Layout
 
 | Path | Contents |
 |---|---|
-| `src/` | schema, prompts, LLM client and cache, validator, agent loop, API |
-| `eval/` | normalization, metrics, benchmark CLI |
-| `scripts/` | dataset builders: CORD-v2, and the Vietnamese import/pre-label/merge pipeline |
+| `src/` | schema, prompts, LLM client and cache, validator, agent loop, business checks, API, dashboard |
+| `eval/` | normalization, metrics, A/B benchmark, planted-error experiment |
+| `scripts/` | dataset builders, operations simulation, assistant evaluation |
+| `dify/` | workflow and assistant definitions to import into Dify, synthetic sample invoices |
 | `data/` | 30 CORD-v2 receipts and their labels, plus the response cache |
-| `docs/` | labeling guide, Dify integration steps |
+| `docs/` | labeling guide, Dify setup, dashboard, assistant, simulation |
+| `report/` | internship report (LaTeX); its tables are generated from the result files |
+| `tests/` | unit tests, no model needed |
 
-## Dataset and evaluation
+## Dataset
 
-- **Dataset:** 30 receipts from CORD-v2 (CC BY 4.0) plus 25 Vietnamese invoices. The Vietnamese
-  invoices are kept local and are not in this repo.
-- **Metrics:** field accuracy, critical-field accuracy, correction success and **regression
-  rate**, invalid rate, and cost (calls, tokens, latency). Results are reported per subset,
-  averaged over 3 runs.
+48 documents, frozen on 23 Dec 2026: 30 receipts from
+[CORD-v2](https://huggingface.co/datasets/naver-clova-ix/cord-v2) (CC BY 4.0) and 18 invoices of
+Vietnamese companies. The Vietnamese images, labels and model responses are kept local and are not in
+this repo, so a fresh clone can rerun the CORD part of the benchmark but not the Vietnamese part.
 
-## Status
+## Results
 
-Work in progress; the deadline is 15 Jan 2027.
-- **Done:** the core engine, the evaluation harness and the CORD baseline.
-- **Next:** the Vietnamese dataset, the Dify workflow and the report.
+Local `qwen3.5-9b`, three runs at temperature 0:
+
+| | Single pass | With self-correction |
+|---|---|---|
+| Vietnamese: records that break a rule | 38.9% | 27.8% |
+| Vietnamese: field accuracy | 65.6% | 65.3% |
+| CORD: field accuracy | 94.0% | 94.0% (the loop never triggered) |
+
+- When one arithmetic error is planted on purpose, the loop repairs it in 97.4% of 115 trials.
+- In a simulation of 50 invoices, 82% passed without a person, but 38.6% of the records approved
+  without a review had at least one wrong field.
+
+**In short:** the rules make records consistent, not correct. They decide well what a person should
+look at, but passing them is no proof that a record is right.
