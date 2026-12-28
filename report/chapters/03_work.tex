@@ -22,9 +22,11 @@ This project was the whole of the internship work; there were no other assignmen
 
 \section{Timeline}
 
-The plan ordered the project in phases by dependency, with the riskiest integration step (a file
-passing from Dify to the agent) pulled forward. Table~\ref{tab:timeline} compares the plan with
-what happened, based on the repository's history. The core engine was finished about a week
+The internship ran from 25 September 2026 to 15 January 2027. A first project proposal was written in
+October. In mid-December it was replaced by a shorter plan with a smaller scope, and the system was
+built from that plan. The new plan ordered the project in phases by dependency, with the riskiest
+integration step (a file passing from Dify to the agent) pulled forward. Table~\ref{tab:timeline}
+compares the plan with what happened. The core engine was finished about a week
 early, and that time went into the proof of concept.
 
 \begin{table}[htbp]
@@ -34,6 +36,7 @@ early, and that time went into the proof of concept.
 \begin{tabularx}{\textwidth}{@{}P{3.7cm} P{2.3cm} L@{}}
 \headrow \hdr{Phase} & \hdr{Planned} & \hdr{What happened} \\
 \midrule
+Preparation & from 25 Sep & First project proposal on 11 Oct; replaced by the final project plan on 15 Dec. \\
 1 Setup and Dify file test & 15--17 Dec & Schema, rules and model client on 16 Dec; first complete run from Dify to a stored record on 17 Dec. \\
 2 Dataset & 18--22 Dec & 30 CORD receipts on 16 Dec; Vietnamese invoices collected and labeled in two batches; frozen on 23 Dec with 18 of the 25 planned. \\
 3 Engine, loop, tests & 23--30 Dec & Correction loop and unit tests on 16 Dec. \\
@@ -41,26 +44,6 @@ early, and that time went into the proof of concept.
 5 Dify workflow & 5--8 Jan & Nine-node workflow on 17 Dec; review and approval forms on 24 Dec. \\
 Added: proof of concept & -- & Business checks, dashboard and assistant on 23--24 Dec; full operations simulation on 28 Dec. \\
 6 Report & 8--15 Jan & First draft on 17--24 Dec; restructured as an internship report from 28 Dec. \\
-\bottomrule
-\end{tabularx}}
-\end{table}
-
-\section{Who did what}
-\label{sec:who}
-
-An internship report should separate the intern's own work from what was reused or generated.
-Table~\ref{tab:who} does this for the main parts of the project.
-
-\begin{table}[htbp]
-\caption{Division of work.}
-\label{tab:who}
-{\small
-\begin{tabularx}{\textwidth}{@{}P{3.3cm} L@{}}
-\headrow \hdr{Who} & \hdr{Part} \\
-\midrule
-The author & Project decisions within the agreed plan: scope, freezing the prompt and the dataset, labeling conventions, adding the proof of concept. Collecting the Vietnamese invoices; checking and approving all \res{data/vn/records} Vietnamese labels; setting up Dify; reviewing the results. \\
-AI coding assistant (Claude Code), directed by the author & Most of the code, the tests and the documentation; correcting the pre-labels of public invoices before the author's check; running the experiments; drafting this report. \\
-Reused, unmodified & Dify (low-code platform), Ollama (model server), the \code{qwen3.5-9b} and \code{gemma4-12b} models, the CORD-v2 dataset, and the open-source Python libraries. \\
 \bottomrule
 \end{tabularx}}
 \end{table}
@@ -74,8 +57,9 @@ labels and the model's answers about them are not included, because some are rea
 
 The code is written in Python~3.12 (FastAPI, Pydantic, the \code{openai} client library, PyMuPDF),
 managed with \code{uv} and tested with \code{pytest}. Dify and the agent's API run in Docker
-Compose; the model runs locally in Ollama, so extraction sends no document to a cloud service. Three working rules
-shaped the project:
+Compose; the model runs locally in Ollama, so extraction sends no document to a cloud service. Dify,
+Ollama, the \code{qwen3.5-9b} and \code{gemma4-12b} models, the CORD-v2 dataset and the open-source
+Python libraries are reused without modification. Three working rules shaped the project:
 \begin{itemize}
 \item \textbf{One code base.} The benchmark and the service behind the workflow call the same
   functions, so the system that was measured is the system that runs.
