@@ -1,5 +1,5 @@
 % ============================ CHAPTER 3 ============================
-\chapter{System Architecture and Rule-Guided Agent Design}
+\chapter{System Design and Implementation}
 \label{ch:design}
 
 \section{Architecture overview}
@@ -11,33 +11,28 @@ architecture. All extraction, validation and correction logic lives in one packa
 evaluated in Chapter~\ref{ch:eval} is the system that runs in the workflow.
 
 \begin{figure}[htbp]
-\begin{framed}
-{\footnotesize\begin{verbatim}
-+------------------- LOW-CODE LAYER: Dify 1.21.0 (Docker Compose) -------------------+
-|  [Start: invoice file]                                                              |
-|      |                                                                              |
-|  [HTTP Request: POST /extract/upload, multipart] ----------------------------+      |
-|      |                                                                       |      |
-|  [Code: parse result] -> [IF needs_review]                                   |      |
-|        true  --> [HTTP Request: POST /records  status=needs_review ] --+     |      |
-|        false --> [HTTP Request: POST /records  status=auto_approved] --+     |      |
-|  [Variable Aggregator] -> [Code: read saved record] -> [End]           |     |      |
-+------------------------------------------------------------------------|-----|------+
-     (SSRF proxy allows the host "invoice-agent"; shared Docker network)  |     |
-+---------------- GENAI CORE ENGINE: container "invoice-agent" ----------v-----v------+
-|  src/api.py      FastAPI: /extract/upload, /extract (URL), /records, /records.csv   |
-|  src/agent.py    1 Extract  -> 2 Validate -> 3 Early exit if 0 violations           |
-|                  4 Revise flagged fields only (<= 2) -> 5 Accept only if fewer      |
-|  src/validator.py   five deterministic rules, zero tokens                           |
-|  src/llm.py      OpenAI-compatible vision client, image/PDF input, response cache   |
-|  src/records.py  SQLite records sink (auto_approved / needs_review / reviewed)      |
-+-----------------------------------------|------------------------------------------+
-                                          | OpenAI-compatible HTTP (switch via .env)
-              Ollama on the host (qwen3.5-9b-24k)  |  Gemini Flash (planned)
-\end{verbatim}}
-\end{framed}
-\caption{Deployed architecture. The evaluation CLI (\code{eval/}) calls the same
-\code{src/agent.py} functions as the API.}
+\centering
+\begin{tikzpicture}[node distance=6mm and 9mm]
+\node[box,minimum width=32mm] (wf) {Workflow\\(upload, route, forms)};
+\node[box,right=of wf,minimum width=32mm] (as) {AP Assistant\\(chat agent)};
+\node[group,fit=(wf)(as),label={[lbl]above:Low-code layer: Dify 1.21.0}] (dify) {};
+\node[box,below=22mm of wf,minimum width=32mm] (api) {FastAPI service\\\code{src/api.py}};
+\node[box,right=of api,minimum width=32mm] (ag) {Agent: extract,\\validate, revise};
+\node[box,right=of ag,minimum width=32mm] (llm) {Model client\\and cache};
+\node[box,below=of api,minimum width=32mm] (db) {Records store\\(SQLite)};
+\node[box,below=of ag,minimum width=32mm] (bz) {Business checks,\\statistics, dashboard};
+\node[group,fit=(api)(ag)(llm)(db)(bz),label={[lbl]below:Core engine: container \code{invoice-agent}}] (core) {};
+\node[box,above=22mm of llm,minimum width=32mm] (ol) {Ollama (host)\\\code{qwen3.5-9b-24k}};
+\node[box,below=27mm of llm,minimum width=32mm,fill=white] (ev) {Evaluation CLI\\\code{eval/}};
+\draw[arr] (wf)--node[left,lbl]{HTTP}(api);
+\draw[arr] (as.south)--node[right,lbl,pos=0.35]{HTTP}([xshift=8mm]api.north);
+\draw[arr] (api)--(ag); \draw[arr] (ag)--(llm);
+\draw[arr] (llm)--node[right,lbl]{image +\\prompt}(ol);
+\draw[arr] (api)--(db); \draw[arr] (api.south east)--(bz.north west);
+\draw[arr] (ev.north)--node[right,lbl,pos=0.3]{same functions}(ag.south east);
+\end{tikzpicture}
+\caption{Architecture. The evaluation command line calls the same agent functions as the API, so
+the system that was measured is the system that runs.}
 \label{fig:arch}
 \end{figure}
 
@@ -58,7 +53,8 @@ independence from proprietary data.
 \code{src/llm.py} & OpenAI-compatible client: image normalization, PDF rasterization, strict JSON-schema output, disk cache, token and latency statistics. \\
 \code{src/validator.py} & The five rules, \code{is\_valid}, \code{confidence\_score}. \\
 \code{src/agent.py} & \code{single\_pass}, \code{self\_correct}, \code{correct\_record}, \code{merge\_flagged}. \\
-\code{src/api.py}, \code{src/records.py} & FastAPI service and SQLite records sink. \\
+\code{src/api.py}, \code{src/routers/}, \code{src/records.py} & FastAPI service and SQLite records store. \\
+\code{src/business.py}, \code{src/stats.py} & Business checks, routing and process statistics (Chapter~\ref{ch:poc}). \\
 \code{eval/normalize.py}, \code{eval/metrics.py} & Per-field normalization, scoring and aggregate metrics. \\
 \code{eval/evaluate.py} & One-command A/B benchmark. \\
 \code{eval/planted.py} & Planted-error experiment. \\
@@ -191,7 +187,7 @@ self_correct(images):
         V'       = validate(merged)
         accept   = len(V') < len(V) and no flagged value was nulled
         log(iteration, len(V), len(V'), accept, changed fields)
-        if not accept: break                               # same prompt -> same answer at T=0
+        if not accept: break                               # same prompt, same answer
         best, V  = merged, V'
     return best, V, is_valid(V), confidence(V), log, cost
 \end{verbatim}}
@@ -239,13 +235,13 @@ The response carries \code{is\_valid} (no remaining violations) and
 clipped to $[0,1]$. It is a \emph{validation signal}, not a calibrated probability: it equals
 1.0 for every consistent record, whether or not the record is correct.
 
-The API routes a record to review when
+On validation alone, the API sends a record to review when
 $\code{needs\_review} = \lnot(\code{is\_valid} \land \code{confidence\_score} \ge 0.8)$, with
 the threshold configurable (\code{REVIEW\_THRESHOLD}). Note that with the current definition a
 valid record always has confidence 1.0, so at any threshold up to 1.0 the rule reduces to
 $\code{needs\_review} = \lnot\code{is\_valid}$; the confidence term only matters if the score
-is later extended with signals other than rule violations. The rule is kept in the plan's form
-so that such an extension needs no workflow change.
+is later extended with signals other than rule violations. The business checks of
+Chapter~\ref{ch:poc} add further reasons for a review.
 
 \section{Model client}
 \label{sec:client}
@@ -282,10 +278,11 @@ server stays responsive; uploads over 20~MB are rejected with HTTP~413, unreadab
 \midrule
 \code{POST /extract/upload} & Multipart upload (field \code{file}: JPEG, PNG, WebP or PDF); runs the agent. Used by the Dify workflow. \\
 \code{POST /extract} & JSON \code{\{"file\_url": ...\}}; fetches the file (Dify's \code{localhost} file URLs are rewritten to Dify's internal nginx) and runs the agent. For the Custom Tool path. \\
-\code{POST /records} & Stores an extraction result (or a bare record) with status \code{auto\_approved}, \code{needs\_review} or \code{reviewed}; rules are re-checked on the stored record. \\
+\code{POST /records} & Stores an extraction result; rules and business checks run on it and decide its status (Chapter~\ref{ch:dify}). \\
 \code{GET /records}, \code{GET /records/\{id\}} & List (optionally by status) or fetch stored records. \\
-\code{PATCH /records/\{id\}} & Human review: set the status (default \code{reviewed}), optionally replace fields; rules are re-checked after the change. \\
+\code{PATCH /records/\{id\}} & Human decision: approve or reject, optionally with corrected fields; rules and checks run again and the decision is logged. \\
 \code{GET /records.csv} & CSV export, one row per invoice, UTF-8 with a byte-order mark so spreadsheet tools show Vietnamese diacritics. \\
+\code{POST /checks}, \code{GET /stats}, \code{GET /query/...}, \code{GET /dashboard} & Business checks, process statistics, read-only queries for the assistant, and the dashboard (Chapter~\ref{ch:poc}). \\
 \code{GET /health}, \code{GET /openapi.json} & Health check; the OpenAPI schema imported by Dify. \\
 \bottomrule
 \end{tabularx}}
@@ -303,5 +300,5 @@ because uploads may be private invoices.
 The repository has a unit-test suite that needs no model: the validator rules and tolerances,
 the loop with a fake model (early exit, targeted merge, rejection on non-decrease and on
 nulling, failure handling), normalization, metrics, the API with fake extractor and temporary
-store, the planted-error planner and the dataset tools. At the time of writing, 333 tests pass
-(\code{uv run pytest}). \pending{Re-count the tests at submission.}
+store, the business checks, the workflow's code nodes, the planted-error planner and the dataset
+tools. On 28 December 2026, 444 tests pass (\code{uv run pytest}).

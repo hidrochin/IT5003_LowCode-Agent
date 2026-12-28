@@ -33,3 +33,7 @@ results/
 *.aux
 *.toc
 *.out
+
+# Report: the built PDF and the personal details shown in it
+report/report.pdf
+report/personal.tex

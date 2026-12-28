@@ -1,0 +1,52 @@
+% ============================ APPENDIX: DETAILED RESULTS ============================
+\chapter{Detailed Result Tables}
+\label{app:results}
+
+These tables support Chapter~\ref{ch:eval}, which quotes their main numbers. They are generated
+from the same result files.
+
+\begin{table}[htbp]
+\caption{E1 per-field accuracy on CORD-v2, pooled over runs. Corrected / Regressed are paired
+counts (wrong$\rightarrow$right / right$\rightarrow$wrong).}
+\label{tab:e1-cord-fields}
+\resulttable{qwen_cord_perfield}{CORD per-field table.}
+\end{table}
+
+\begin{table}[htbp]
+\caption{E2 outcomes by planted target (counts; tokens and latency per trial).}
+\label{tab:e2-target}
+\resulttable{qwenpl_by_target}{Planted-error results by target.}
+\end{table}
+
+\begin{table}[htbp]
+\caption{E2 outcomes by mutation.}
+\label{tab:e2-mutation}
+\resulttable{qwenpl_by_mutation}{Planted-error results by mutation.}
+\end{table}
+
+\begin{table}[htbp]
+\caption{E2 outcomes by the rules the planted error broke.}
+\label{tab:e2-rules}
+\resulttable{qwenpl_by_rules}{Planted-error results by rules broken.}
+\end{table}
+
+\begin{table}[htbp]
+\caption{E2 plant coverage: for how many clean records each target could be planted so that a
+rule breaks, and why it could not (zero model calls).}
+\label{tab:e2-coverage}
+\resulttable{qwenpl_coverage}{Planted-error coverage table.}
+\end{table}
+
+\begin{table}[htbp]
+\caption{E1 pooled over both subsets (\res{qwen/all/records} records $\times$
+\res{qwen/meta/runs} runs).}
+\label{tab:e1-all}
+\resulttable{qwen_all_headline}{Pooled A/B headline table.}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Operations simulation: records approved without a review that contain wrong fields. All
+documents are public receipts (cord) or synthetic invoices (syn).}
+\label{tab:ops-escaped}
+\resulttable{ops_escaped}{Escaped errors.}
+\end{table}

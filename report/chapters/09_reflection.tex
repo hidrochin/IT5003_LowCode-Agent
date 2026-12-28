@@ -1,0 +1,80 @@
+% ============================ CHAPTER 9 ============================
+\chapter{Challenges and Self-Assessment}
+\label{ch:reflection}
+
+\section{Technical challenges and how they were solved}
+
+Table~\ref{tab:challenges} lists the problems that cost the most effort or changed the design.
+Several share a pattern: nothing failed visibly, and only looking at the actual output showed the
+problem.
+
+{\small
+\begin{longtable}{@{}P{4.6cm} P{5.2cm} P{5.2cm}@{}}
+\caption{Main technical challenges.}\label{tab:challenges}\\
+\headrow \hdr{Challenge} & \hdr{Solution} & \hdr{Lesson} \\
+\midrule
+\endfirsthead
+\headrow \hdr{Challenge} & \hdr{Solution} & \hdr{Lesson} \\
+\midrule
+\endhead
+The model returned records without a vendor or line items, although the output was valid JSON. & The output schema left fields with defaults out of its \code{required} list, so constrained decoding let the model stop early. Every field is now required (Section~\ref{sec:schema}). & Valid output is not complete output; check what a library really sends. \\
+Dify could not reach the agent's API. & Dify's proxy blocks internal hosts by default. The API joined Dify's Docker networks and one host name was allowed (Chapter~\ref{ch:dify}). & Test the riskiest integration first; a security default is not a bug. \\
+On the first benchmark the correction loop never ran, so it could show no benefit. & The result was kept and reported. A planted-error experiment was added to test the mechanism, and the Vietnamese subset to test natural errors (Chapter~\ref{ch:eval}). & A negative result is information about the method and about the test data. \\
+A revision replaced two correct amounts because the document prices goods per hundred pieces. & The rule was not tuned to this document; it is reported as a case study (Section~\ref{sec:e1-vn}). & Every rule encodes an assumption that some real document breaks. \\
+Only 18 of the 25 planned Vietnamese invoices could be collected. & The set was frozen at 18 and every rate is reported with its counts. & Data collection needs more time than the code. \\
+Dify does not allow loops in a workflow, so an invalid form entry could not lead back to the form. & A second form, \emph{Fix input}, repeats the question once; after that the invoice stays in the review queue (Chapter~\ref{ch:dify}). & Design within the platform's limits instead of patching it. \\
+Expired review forms were never closed. & The cause is a failing database query in Dify~1.21 on this installation. Dify was left unmodified; a workaround is documented and the records stay visible in their queue. & A low-code platform saves code but adds dependencies that need testing. \\
+\bottomrule
+\end{longtable}}
+
+\section{Skills practiced}
+
+\begin{itemize}
+\item \textbf{Designing an experiment that can fail.} The benchmark compares two versions on the
+  same documents and counts what the correction breaks as well as what it fixes. This is how it
+  became visible that the loop improves consistency but not accuracy.
+\item \textbf{Connecting services.} The project joins Dify, a Python API, a model server and a
+  database, across Docker networks and a security proxy.
+\item \textbf{Specifying the behavior of a language model} through a prompt, an output schema and
+  checks in code, and knowing which of the three to rely on. What must always hold belongs in code.
+\item \textbf{Preparing data.} Collecting and labeling invoices needs written conventions: which
+  amount is the total when a deposit was paid, or which name is the vendor when one is covered.
+\item \textbf{Directing an AI coding assistant.} It writes code quickly, so the work moves to
+  deciding what to build, setting rules and checking results against evidence.
+\end{itemize}
+
+\section{Strengths}
+
+\begin{itemize}
+\item \textbf{The assigned topic was carried through to a working process}, from reading an image to
+  a manager's approval, not only to a model demonstration.
+\item \textbf{The core work was finished ahead of the plan} (Table~\ref{tab:timeline}), because the
+  riskiest step was tested first and the scope was kept small.
+\item \textbf{The results are reproducible and reported as they are.} The central result is partly
+  negative, and neither the prompt nor the rules were changed afterwards to improve it.
+\item \textbf{Documents were handled with care.} The extraction runs on a local model, and the
+  Vietnamese invoices and their labels are kept out of the public repository.
+\end{itemize}
+
+\section{Weaknesses}
+
+\begin{itemize}
+\item \textbf{Data collection was underestimated.} \res{data/vn/records} Vietnamese-subset documents
+  were collected instead of 25, and only \res{data/vn/lang/vi} of them are in Vietnamese.
+\item \textbf{The benefit of the method was assumed too early.} A quick look at which errors the model
+  really makes, before building the loop, would have shown that most of them break no rule.
+\item \textbf{Only one model was evaluated.} The planned comparison with a cloud model did not take
+  place.
+\item \textbf{No real user has tried the system.} The reviewers in the simulation were scripted, so
+  how usable the forms are is unknown.
+\item \textbf{Strong dependence on an AI assistant.} Much of the code was generated. It is tested,
+  but understanding every part of it as well as if it had been written by hand takes extra effort.
+\end{itemize}
+
+\section{What I would do differently}
+
+I would start with twenty real invoices and a list of the model's errors, and choose the method
+afterwards. I would begin collecting data on the first day, ask an accountant to try the review form
+early, and test at least two models before freezing anything. I would keep the parts that worked:
+testing the riskiest integration first, freezing the prompt and the data before the final run, and
+measuring harm as well as benefit.

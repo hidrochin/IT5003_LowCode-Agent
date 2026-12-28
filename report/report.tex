@@ -1,4 +1,4 @@
-% Internship thesis report
+% Internship report
 % Build (from the repository root):
 %   uv run python report/make_tables.py      # results/*/summary.json -> report/generated/*.tex
 %   tectonic report/report.tex               # -> report/report.pdf
@@ -9,19 +9,19 @@
 % is not in report/generated/results.tex (e.g. the VN results do not exist yet) it renders as a
 % \pending box too. For submission set \finaldrafttrue below: any remaining placeholder then
 % stops the build with an error.
-\documentclass[11pt,a4paper,oneside]{report}
+\documentclass[12pt,a4paper,oneside]{report}
 
 \newif\iffinaldraft
-\finaldraftfalse   % set to \finaldrafttrue for submission
+\finaldrafttrue   % \finaldraftfalse shows a draft box and allows placeholders
 
 \usepackage[a4paper,margin=2.5cm]{geometry}
 \usepackage{fontspec}
-% TeX Gyre Heros ships with TeX distributions and covers Vietnamese diacritics
-\setmainfont{texgyreheros}[
+% TeX Gyre Termes: a Times clone that covers Vietnamese diacritics
+\setmainfont{texgyretermes}[
   Extension=.otf, UprightFont=*-regular, BoldFont=*-bold,
   ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
 % Latin Modern Mono (the plan's default) also covers Vietnamese
-\setmonofont{lmmono10-regular.otf}
+\setmonofont{lmmono10-regular.otf}[Scale=0.9]
 % report any glyph missing from a font in the build log (e.g. a Vietnamese letter)
 \tracinglostchars=2
 \usepackage[table]{xcolor}
@@ -39,6 +39,8 @@
 \usepackage{framed}
 \usepackage{fancyvrb}
 \usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit}
 \usepackage[font=small,labelfont={bf,color=accent},skip=6pt]{caption}
 \usepackage[round,sort&compress]{natbib}
 \usepackage{xurl}
@@ -59,15 +61,19 @@
 \titleformat{\subsection}{\bfseries\normalsize\color{black}}{\thesubsection}{0.6em}{}
 \titlespacing*{\section}{0pt}{14pt}{6pt}
 
+% ---- personal details and repository ----
+\IfFileExists{personal.tex}{\input{personal}}{\input{personal.example}}
+\newcommand{\repourl}{https://github.com/hidrochin/IT5003_LowCode-Agent}
+
 % ---- header / footer ----
 \pagestyle{fancy}
 \fancyhf{}
-\fancyfoot[L]{\footnotesize\color{inkgray}Rule-Guided Self-Correcting Invoice Extraction on Dify --- Internship Report}
+\fancyfoot[L]{\footnotesize\color{inkgray}\studentname{} --- \studentid{} --- Internship Report}
 \fancyfoot[R]{\footnotesize\color{inkgray}\thepage}
 \renewcommand{\headrulewidth}{0pt}
 \renewcommand{\footrulewidth}{0.4pt}
 \renewcommand{\footrule}{\hbox to\headwidth{\color{rowlt}\leaders\hrule height \footrulewidth\hfill}}
-\fancypagestyle{plain}{\fancyhf{}\fancyfoot[L]{\footnotesize\color{inkgray}Rule-Guided Self-Correcting Invoice Extraction on Dify --- Internship Report}\fancyfoot[R]{\footnotesize\color{inkgray}\thepage}}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[L]{\footnotesize\color{inkgray}\studentname{} --- \studentid{} --- Internship Report}\fancyfoot[R]{\footnotesize\color{inkgray}\thepage}}
 
 % ---- table helpers (as in the plan) ----
 \setlength{\tabcolsep}{5pt}
@@ -79,8 +85,26 @@
 % let long identifiers like invoice_number wrap at underscores
 \renewcommand{\_}{\textunderscore\allowbreak}
 
+% ---- diagram styles ----
+\definecolor{humanfill}{HTML}{FDEBD3}
+\definecolor{humanline}{HTML}{B45309}
+\tikzset{
+  box/.style={draw=accent,fill=rowlt,rounded corners=2pt,align=center,font=\footnotesize,
+    minimum height=9mm,minimum width=25mm,inner sep=4pt},
+  human/.style={box,draw=humanline,fill=humanfill},
+  dec/.style={box,rounded corners=9pt,fill=white},
+  group/.style={draw=inkgray,dashed,rounded corners=4pt,inner sep=7pt},
+  lbl/.style={font=\scriptsize,text=inkgray,align=center},
+  arr/.style={-{Stealth[length=2mm]},draw=inkgray,line width=0.5pt}}
+
 % fewer overfull lines from long identifiers
 \setlength{\emergencystretch}{3em}
+
+% let floats share pages with text instead of filling half-empty float pages
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.7}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.8}
 
 % tighter lists
 \setlist[itemize]{leftmargin=1.4em,itemsep=2pt,topsep=3pt}
@@ -134,36 +158,40 @@
 \pagenumbering{alph}% distinct page anchors for the cover (hyperref)
 \begin{titlepage}
 \thispagestyle{empty}
-\vspace*{\fill}
 \begin{center}
-{\large\color{inkgray} \pending{University name} \\[0.3em] \pending{Faculty / department}}\\[2.2em]
-{\color{accent}\rule{0.7\textwidth}{0.8pt}}\\[1.4em]
-{\bfseries\color{accent}\huge Rule-Guided Self-Correcting\\[0.3em]
-Invoice Extraction on the Dify\\[0.3em] Low-Code Platform}\\[1.2em]
-{\color{accent}\rule{0.7\textwidth}{0.8pt}}\\[1.2em]
-{\large\color{inkgray} Internship Report}\\[0.6em]
-{\normalsize\color{inkgray}Assigned topic: \emph{Xây dựng hệ thống Low-code AI Agent Platform hỗ trợ tự động hóa vận hành doanh nghiệp}\\
-(Building a low-code AI agent platform to automate business operations)}\\[2.4em]
-\begin{tabular}{@{}r@{\quad}l@{}}
-\textbf{Author} & \pending{Student name} \\
-\textbf{Student ID} & \pending{Student ID} \\
-\textbf{Academic supervisor} & \pending{Supervisor name and title} \\
-\textbf{Company / team lead} & \pending{Host company and team lead} \\
-\textbf{Date} & \pending{Submission date (deadline 15 January 2027)} \\
-\end{tabular}
+{\large HANOI UNIVERSITY OF SCIENCE AND TECHNOLOGY}\\[0.3em]
+{\bfseries SCHOOL OF INFORMATION AND COMMUNICATION TECHNOLOGY}\\[0.8em]
+{\color{accent}\rule{0.35\textwidth}{0.8pt}}\\[5.5em]
+{\bfseries\LARGE INTERNSHIP REPORT}\\[2.6em]
+{\bfseries\color{accent}\LARGE\setlength{\baselineskip}{1.35\baselineskip}Building a Low-Code AI Agent Platform\\
+to Automate Business Operations\par}\vspace{1.1em}
+{\large A self-checking invoice agent and its workflow on Dify}\\[1.1em]
+{\normalsize\color{inkgray}\emph{Xây dựng hệ thống Low-code AI Agent Platform\\
+hỗ trợ tự động hóa vận hành doanh nghiệp}}\\[4.2em]
+{\large\begin{tabular}{@{}r@{\quad}l@{}}
+\textbf{Student} & \studentname \\
+\textbf{Student ID} & \studentid \\
+\textbf{Class} & \studentclass \\
+\textbf{Major} & Computer Science \\[0.6em]
+\textbf{Host company} & VCCorp Corporation \\
+\textbf{Supervisor} & \supervisorname, Technical Leader \\[0.6em]
+\textbf{Source code} & {\normalsize\url{\repourl}} \\
+\end{tabular}}
 \end{center}
+\vspace*{\fill}
+\begin{center}{\large Hanoi, January 2027}\end{center}
 \vspace*{\fill}
 \iffinaldraft\else
 \begin{center}\fcolorbox{pendingframe}{pendingbg}{\parbox{0.8\textwidth}{\centering\small
-\textcolor{pendingframe}{\textbf{DRAFT of 24 December 2026}} --- this build contains
-\textbf{\pendingtotalvalue} pending placeholders (orange boxes). Final results on the frozen
-dataset are in; the Gemini run and the production proof-of-concept chapter are not. Set \texttt{\textbackslash finaldrafttrue} in \texttt{report.tex} for
+\textcolor{pendingframe}{\textbf{DRAFT of 28 December 2026}} --- this build contains
+\textbf{\pendingtotalvalue} pending placeholders (orange boxes). Set \texttt{\textbackslash finaldrafttrue} in \texttt{report.tex} for
 submission: the build then fails while any placeholder remains.}}\end{center}
 \fi
 \end{titlepage}
 
 % ============================ FRONT MATTER ============================
 \pagenumbering{roman}
+\input{chapters/00_front}
 \input{chapters/00_abstract}
 
 \tableofcontents
@@ -172,19 +200,22 @@ submission: the build then fails while any placeholder remains.}}\end{center}
 \clearpage
 \pagenumbering{arabic}
 
-\input{chapters/01_problem}
-\input{chapters/02_background}
-\input{chapters/03_design}
-\input{chapters/04_evaluation}
-\input{chapters/05_dify}
-\input{chapters/05b_poc}
-\input{chapters/06_limitations}
-\input{chapters/07_conclusion}
+\input{chapters/01_introduction}
+\input{chapters/02_company}
+\input{chapters/03_work}
+\input{chapters/04_background}
+\input{chapters/05_design}
+\input{chapters/06_evaluation}
+\input{chapters/07_dify}
+\input{chapters/08_poc}
+\input{chapters/09_reflection}
+\input{chapters/10_conclusion}
 
 \bibliographystyle{plainnat}
 \bibliography{refs}
 
 \appendix
+\input{chapters/appendix_results}
 \input{chapters/appendix}
 
 \end{document}

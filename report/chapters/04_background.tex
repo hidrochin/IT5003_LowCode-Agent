@@ -1,5 +1,5 @@
 % ============================ CHAPTER 2 ============================
-\chapter{Background on Low-Code AI Platforms and Self-Correction}
+\chapter{Background}
 \label{ch:background}
 
 \section{Low-code platforms for LLM applications}
@@ -44,8 +44,9 @@ need labeled training data for each target schema.
 
 The CORD dataset \citep{park2019cord}, used here, was published as a benchmark for this task:
 Indonesian shop and restaurant receipts with fine-grained labels for menu items, subtotals,
-taxes and totals. Store information was removed from the public release, so CORD has no vendor,
-invoice number or date labels (Section~\ref{sec:dataset}).
+taxes and totals. The store, payment and miscellaneous field groups were removed from the public
+release, and what remains has no vendor, invoice number or date labels
+(Section~\ref{sec:dataset}).
 
 General-purpose multimodal LLMs change the picture: they read arbitrary layouts zero-shot and
 can be constrained to emit JSON that follows a schema (``structured output''). They remove the
@@ -62,15 +63,16 @@ loop of generate, critique and refine. The literature distinguishes them mainly 
 generates an output, writes feedback on it and refines it iteratively, without external
 signals; it reports gains on tasks such as dialogue response and code optimization.
 Reflexion \citep{shinn2023reflexion} has an agent reflect verbally on feedback from its
-environment (for example failing unit tests) and keep the reflections in memory for later
-attempts.
+environment (for example failing self-generated unit tests) and keep the reflections in memory
+for later attempts.
 
 \textbf{Doubts about intrinsic correction.} \citet{huang2024cannot} show that, for reasoning
 tasks and without external feedback or oracle labels, asking an LLM to review and correct its
 answer does not reliably improve it, and can make it worse: the model changes correct answers
 to incorrect ones. The survey by \citet{kamoi2024survey} reaches a similar conclusion: self-
-correction works when reliable external feedback is available, and claims of success often rely
-on oracle information or weak baselines.
+correction works when reliable external feedback is available (or after large-scale fine-tuning),
+while some claims of success rely on oracle information, weak initial prompts or missing strong
+baselines.
 
 \textbf{External, verifiable feedback.} CRITIC \citep{gou2024critic} lets the model check its
 output with external tools (search, a code interpreter) and revise on the basis of the tool
@@ -92,10 +94,9 @@ that the rules can express. Two consequences shape the evaluation:
 
 \section{Evaluating extraction honestly}
 
-Two evaluation choices matter for a correction method and are easy to get wrong.
+Two choices matter.
 \textbf{Paired comparison:} correction and regression are computed per field on the same record
 and run, baseline versus corrected; aggregate accuracy alone can hide a fix in one place
 cancelled by a regression in another. \textbf{Normalized matching:} money, dates and text must
 be compared after normalization (\code{1.250.000 VND} equals \code{1250000}), otherwise
-formatting differences are counted as errors and dominate the result. Chapter~\ref{ch:eval}
-defines both precisely.
+formatting differences are counted as errors and dominate the result.

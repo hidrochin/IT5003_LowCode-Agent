@@ -1,0 +1,185 @@
+% ============================ CHAPTER 8 ============================
+\chapter{Accounts-Payable Proof of Concept}
+\label{ch:poc}
+
+Reading an invoice is only the first step of paying it. Before money leaves a company, someone
+asks: have we already paid this? Is the amount large enough to need a manager? Does the date make
+sense? This chapter adds that layer around the agent, and then measures the whole process. The
+agent, its prompts and its rules are exactly those evaluated in Chapter~\ref{ch:eval}.
+
+\section{Business checks}
+
+The validator asks whether a record is consistent \emph{with itself}. The business checks
+(\code{src/business.py}) ask whether it makes sense \emph{for the company}. They are deterministic
+and need no model call. Each returns a flag with a readable reason (Table~\ref{tab:checks}), which
+the reviewer sees in the form.
+
+\begin{table}[htbp]
+\caption{Business checks.}
+\label{tab:checks}
+{\small
+\begin{tabularx}{\textwidth}{@{}P{3cm} L P{3.6cm}@{}}
+\headrow \hdr{Check} & \hdr{Condition} & \hdr{Effect} \\
+\midrule
+Duplicate & Same vendor and invoice number as a stored record; without a number, same vendor, date and total & Goes to the reviewer \\
+Future date & Dated more than one day ahead & Goes to the reviewer \\
+High amount & Total at or above 20 million & Manager must approve \\
+New vendor & First invoice from this vendor & Information only \\
+Missing vendor & No vendor name was read & Information only \\
+\bottomrule
+\end{tabularx}}
+\end{table}
+
+Two limits follow from the design. The records have no currency, so the 20-million threshold,
+meant for Vietnamese đồng, treats every currency alike. And the checks work on \emph{extracted}
+values: a duplicate is missed if the vendor or the number is read differently the second time.
+
+\section{Human review and approval}
+
+When a record needs a person, the run pauses and Dify shows a form (Figure~\ref{fig:forms}). The \textbf{reviewer} sees why
+the invoice was stopped and a box for each field, already filled with what the agent read, and can
+correct, approve or reject. Only changed fields are sent, and the rules and checks then run again.
+The \textbf{manager} sees a summary with the flags and the review history, and approves the payment
+or rejects it. Every decision is logged with the old and the new values.
+
+The forms have limits. Dify offers only text boxes here, so line items are edited as JSON text,
+which is awkward for a non-technical user. Both forms go to the person who started the run,
+because sending them to different people needs a mail server, which was not set up.
+
+\begin{figure}[htbp]
+\centering
+\begin{minipage}[t]{0.47\textwidth}\vspace{0pt}\centering
+\includegraphics[width=\linewidth]{figures/review_form.png}\end{minipage}\hfill
+\begin{minipage}[t]{0.47\textwidth}\vspace{0pt}\centering
+\includegraphics[width=\linewidth]{figures/manager_form.png}\end{minipage}
+\caption{The two forms, with a synthetic invoice. Left: the top of the reviewer's form for a second
+upload of the same invoice; the other fields follow below. Right: the manager's form.}
+\label{fig:forms}
+\end{figure}
+
+\section{Operations dashboard}
+
+The page \code{/dashboard} (Figure~\ref{fig:dashboard}) is for the person responsible for the
+process. It shows how many invoices passed without a person, what is waiting and for how long, the
+model's cost per invoice, which rules and checks fired, and which fields people had to correct.
+The last item shows where the model still needs help.
+
+\begin{figure}[htbp]
+\centering
+\IfFileExists{figures/dashboard.png}{\includegraphics[width=\textwidth]{figures/dashboard.png}}%
+{\pendingblock{figures/dashboard.png: screenshot after the simulation.}}
+\caption{The operations dashboard after the simulation of Section~\ref{sec:ops} (public receipts and
+synthetic invoices only). Spend totals mix currencies, as the page itself states.}
+\label{fig:dashboard}
+\end{figure}
+
+\section{AP Assistant}
+\label{sec:assistant}
+
+The AP Assistant is a chat agent built in Dify. It answers questions about the stored invoices in
+English or Vietnamese, such as ``What is waiting for review?'', and can approve or reject an
+invoice. It uses the same local model as the extraction and five tools of our API: four only read,
+and the fifth records a decision. The tool description given to the assistant offers no way to
+edit invoice fields, and its instructions tell it to show the record and ask for confirmation
+before deciding. The confirmation is an instruction to the model, not a technical barrier, so the
+evaluation tests it.
+
+The evaluation has \res{assistant/cases} cases in English and Vietnamese. It ran on the records left by
+the simulation of Section~\ref{sec:ops} plus nine temporary demo records, because the simulation
+leaves no invoice waiting for a decision. Each case checks that the right tool was called, that nothing was decided before the
+user confirmed, that the answer contains the right values, and that it is in the user's language.
+
+\begin{table}[htbp]
+\caption{AP Assistant evaluation.}
+\label{tab:assistant}
+\resulttable{assistant_cases}{Assistant evaluation cases.}
+\end{table}
+
+\textbf{All cases passed}, \res{assistant/lang/en/frac} in English and \res{assistant/lang/vi/frac} in
+Vietnamese (Table~\ref{tab:assistant}). In both decision cases, the assistant first showed the record
+and acted only after the user confirmed. It also declined a question about exchange rates, which the
+records cannot answer. The median answer time was \res{assistant/latency/median}~s per case, from
+\res{assistant/latency/min} to \res{assistant/latency/max}~s, which is slow for a chat.
+
+This result should be read with care. The set is small, each case ran once in this evaluation, and the same cases were
+used during development: an early trial showed English questions answered in Vietnamese, and the
+instructions were changed to fix it. The checks also look only for expected values. Reading
+the answers one by one showed two problems that they miss:
+\begin{itemize}
+\item \textbf{An invented currency.} In the monthly spending table, the assistant put a dollar sign
+  before totals that are mostly in đồng, although the note below the table said that currencies are
+  mixed.
+\item \textbf{One vendor counted as two.} In the spending by vendor, one company appears twice,
+  because the extraction misread an accent in its name (\emph{Vận Tài} for \emph{Vận Tải}). The
+  assistant repeats what is stored, so an extraction error becomes a wrong answer.
+\end{itemize}
+
+\section{Operations simulation}
+\label{sec:ops}
+
+\subsection{Setup}
+
+The simulation sends \res{ops/invoices} invoices through the published workflow, the way another
+system would. \res{ops/cord/invoices} are the public CORD receipts; \res{ops/synthetic/invoices} are
+synthetic Vietnamese VAT invoices made for this purpose, with invented companies and marked as
+samples. The synthetic ones cover planned situations: clean invoices, high amounts, printed
+arithmetic errors, invoices submitted twice, a future date and poor scans. No private document was
+used.
+
+Extraction, rules, checks, forms and storage are real. The people are scripted: the reviewer
+always corrects every labeled field to the true value, and the manager approves anything that is
+not a duplicate. The human step is therefore a best case, and all times are machine times.
+
+\subsection{Results}
+
+\begin{table}[htbp]
+\caption{Operations simulation: overview.}
+\label{tab:ops-overview}
+\resulttable{ops_overview}{Overview by subset.}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Operations simulation: route taken and machine time.}
+\label{tab:ops-paths}
+\resulttable{ops_paths}{Paths.}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Operations simulation: synthetic scenarios. ``Escaped fields'' counts wrong fields in
+records approved without a review; a dash means that no record of that kind was approved
+without one.}
+\label{tab:ops-scenarios}
+\resulttable{ops_scenarios}{Scenarios.}
+\end{table}
+
+\textbf{The process works end to end.} All \res{ops/invoices} invoices were processed with
+\res{ops/errors} technical errors, in \res{ops/cost/machine}~s of machine time on average, nearly all
+of it the model. \res{ops/all/straightthrough/full} were approved without a person,
+\res{ops/reviewed/invoices} went to the reviewer and the rest to the manager only. Every planned
+problem was caught: both duplicates, the future date and both printed arithmetic errors were stopped
+and rejected, with \res{ops/duplicates/falseflags} false duplicate alarms. One high-amount invoice
+went to the reviewer first because of a misread line item, which the reviewer corrected.
+
+\textbf{But wrong records pass.} Of the \res{ops/all/approvedunreviewed} records approved without a
+review, \res{ops/all/escapedany/full} had at least one wrong field, \res{ops/all/escapedmoney/full} a
+wrong amount and \res{ops/all/escapedcritical/full} a wrong invoice number or total
+(Table~\ref{tab:ops-escaped} in Appendix~\ref{app:results} lists them). Most of these errors are
+small: an item description, or an extra line. Three show the real risk:
+\begin{itemize}
+\item \textbf{A thousand times too small.} On a blurred scan (syn\_15) the model read the dots as
+  decimal points: 1,620 instead of 1,620,000 đồng. Every amount shrank by the same factor, so the
+  arithmetic still held and the invoice was approved. The same mistake on a large invoice would also
+  carry it below the manager's threshold.
+\item \textbf{The wrong number, twice.} On a low-resolution image (syn\_17) the model returned the
+  invoice's serial code instead of its number, and on a clean one (syn\_03) it dropped a zero. No
+  rule can see this, and the duplicate check, which compares numbers, would miss a second copy that is
+  read correctly.
+\item \textbf{A signature is not a check.} Two invoices approved by the manager still had wrong
+  fields, because the manager's form asks about the payment, not about the reading.
+\end{itemize}
+
+This repeats the finding of Chapter~\ref{ch:eval} at the level of the process: rules catch what is
+inconsistent, and the errors that remain are consistent. A high straight-through rate alone therefore
+says little. It should be reported together with the share of wrong records that passed, which a real
+company can estimate by checking a random sample. The exact percentages depend on this designed mix of
+invoices and should not be read as a forecast for another company.

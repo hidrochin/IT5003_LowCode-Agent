@@ -1,6 +1,11 @@
 % ============================ CHAPTER 1 ============================
-\chapter{Problem Statement and Business Motivation}
-\label{ch:problem}
+\chapter{Introduction}
+\label{ch:intro}
+
+This report presents the work of my internship at VCCorp, supervised by \supervisorname, Technical Leader.
+The assigned topic was \emph{Xây dựng hệ thống Low-code AI Agent Platform hỗ trợ tự động hóa vận
+hành doanh nghiệp}: building a low-code AI agent platform that supports the automation of business
+operations. I worked on one concrete case of it, the processing of supplier invoices.
 
 \section{Context: invoice processing as an operational bottleneck}
 
@@ -15,9 +20,6 @@ In Vietnam the documents vary widely. A business deals with formal VAT invoices 
 giá trị gia tăng}), printed and electronic invoices from many providers, thermal-paper retail
 receipts and handwritten bills, nearly all in Vietnamese with diacritics, thousand separators
 written as dots (\code{1.250.000}~VND) and day-first dates (\code{15/12/2026}).
-\pending{Optional: one or two sentences, with a source, on invoice volumes or e-invoicing
-practice in Vietnam, or on the host company's own document flow; leave out if no reliable source
-is available.}
 
 Template-based OCR systems handle one layout well and break on the next. Multimodal LLMs change
 this: one model can read any layout from the image and return structured JSON. What they do not
@@ -43,17 +45,14 @@ misread invoice number or a wrong but well-formed date break no arithmetic rule 
 flagged. And a revision that restores arithmetic consistency may do so by changing a field that
 was right. Regression is therefore measured, not assumed to be zero.
 
-\section{Assigned topic and positioning}
+\section{How the project approaches the topic}
 
-The assigned internship topic is \emph{Xây dựng hệ thống Low-code AI Agent Platform hỗ trợ tự
-động hóa vận hành doanh nghiệp} (building a low-code AI agent platform that supports the
-automation of business operations). Building a low-code platform from scratch is neither
+Building a low-code platform from scratch is neither
 feasible in the time available nor useful: mature open-source platforms exist. The project
 therefore \textbf{reuses} Dify \citep{dify} as the low-code platform, unmodified, and contributes
 (i) an AI agent that performs a business task reliably enough to automate, and (ii) the
 operational workflow that puts it to work, with automatic routing to a records store or to
-human review. The fast-track project plan, agreed with the team lead on 16 December 2026, fixes
-this scope; this report follows its structure.
+human review.
 
 \section{Research question and hypothesis}
 
@@ -91,24 +90,30 @@ could not be tested.
   and a Vietnamese subset of \res{data/vn/records} invoices (planned 25) labeled field by
   field: \res{data/vn/lang/vi} Vietnamese-language invoices and \res{data/vn/lang/en}
   English-language export invoices of Vietnamese trade.
-\item \textbf{An operational Dify workflow} (Chapter~\ref{ch:dify}): upload, extract, route by
-  validation outcome, store as \code{auto\_approved} or \code{needs\_review}, with a review step
-  that re-checks the rules after a human correction.
+\item \textbf{An operational Dify workflow} (Chapter~\ref{ch:dify}) and \textbf{an
+  accounts-payable proof of concept} around it (Chapter~\ref{ch:poc}): business checks, review and
+  approval forms, a dashboard, a chat assistant, and a simulation that measures the whole process.
 \end{enumerate}
 
 \section{Scope}
 
 In scope: one document type (invoices and receipts), one correction method, one frozen dataset,
-one Dify workflow. Out of scope by design: changes to Dify's source code or plugins,
-fine-tuning, multi-document workflows, access control, and production hardening. Optional
-extensions (an LLM-reflection ablation, Google Sheets export, a second model) were deferred
-until the core deliverables are complete.
+one Dify workflow. Out of scope: changes to Dify's source code, training a model, access control
+and production hardening. The proof of concept was added on 23 December, once the core work was
+finished ahead of plan. It does not change the agent, the prompts or the benchmark.
 
 \section{Structure of the report}
 
-Chapter~\ref{ch:background} reviews low-code AI platforms, document understanding and LLM
-self-correction. Chapter~\ref{ch:design} describes the architecture and the agent.
-Chapter~\ref{ch:eval} presents the dataset, the metrics and the results.
-Chapter~\ref{ch:dify} describes the Dify workflow. Chapter~\ref{ch:limits} discusses
-limitations and future work, and Chapter~\ref{ch:conclusion} concludes. The appendix lists the
-prompts, the result provenance and the commands that reproduce every table.
+The report follows the three sections of the school's internship report form, which is filled in on
+the first pages:
+\begin{description}[leftmargin=1.4em,style=nextline]
+\item[I. Assigned work] This chapter, the host company (Chapter~\ref{ch:company}), and the tasks,
+  timeline and division of work (Chapter~\ref{ch:work}).
+\item[II. Work and results] Background (Chapter~\ref{ch:background}), the agent
+  (Chapter~\ref{ch:design}), its evaluation (Chapter~\ref{ch:eval}), the workflow
+  (Chapter~\ref{ch:dify}) and the proof of concept (Chapter~\ref{ch:poc}).
+\item[III. Self-assessment] Challenges, strengths and weaknesses
+  (Chapter~\ref{ch:reflection}), and the conclusion (Chapter~\ref{ch:conclusion}).
+\end{description}
+The appendices hold detailed result tables, the commands that reproduce them, the prompts, the
+deviations from the plan and a statement on the use of AI tools.

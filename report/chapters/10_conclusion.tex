@@ -1,0 +1,75 @@
+% ============================ CHAPTER 10 ============================
+\chapter{Conclusion}
+\label{ch:conclusion}
+
+\section{Summary}
+
+This internship project built an agent that reads invoices and receipts, checks its own result
+with deterministic rules and corrects only what breaks a rule, and put it to work in an
+accounts-payable workflow on the low-code platform Dify.
+
+\textbf{The agent makes records more consistent, but hardly more correct.} On
+\res{qwen/vn/records} Vietnamese invoices the share of records that break a rule fell from
+\res{qwen/vn/sp/invalid} to \res{qwen/vn/sc/invalid}, for \res{qwen/vn/sc/calls} model calls per
+document on average, while field accuracy changed by \res{qwen/vn/delta/fieldacc}. On
+\res{qwen/cord/records} CORD receipts every first reading was already consistent, so the loop
+never ran and cost nothing. Planted arithmetic errors were repaired in
+\res{qwenpl/overall/repaired/full} trials, so the mechanism works; the limit is that most of the
+model's real errors break no rule. A wrong vendor name, invoice number or date stays invisible,
+and so does a document read entirely at the wrong number scale.
+
+\textbf{The workflow shows the same limit in operation.} In a simulation of \res{ops/invoices}
+invoices, \res{ops/all/straightthrough/full} were approved without any person, and
+\res{ops/all/escapedany/full} of the records approved without a review still had at least one
+wrong field. Rules decide well \emph{where to send} a record. They do not prove that it is right.
+
+\section{Limitations}
+\label{ch:limits}
+
+\begin{itemize}
+\item \textbf{Rule-invisible errors.} Vendor, invoice number and date can only be checked for
+  presence and format. After correction they were right in
+  \res{qwen/vn/sc/field/vendor_name}, \res{qwen/vn/sc/field/invoice_number} and
+  \res{qwen/vn/sc/field/invoice_date} of the Vietnamese record-runs.
+\item \textbf{The confidence score adds little.} It equals 1.0 for every consistent record and is
+  not a calibrated probability.
+\item \textbf{Coarse targeting.} The subtotal rule cannot tell which number is wrong, so it flags
+  the whole item list, and a revision may then change any number in it
+  (Section~\ref{sec:case-026}).
+\item \textbf{Small dataset.} \res{qwen/all/records} documents instead of 55, of which
+  \res{data/vn/lang/vi} are in Vietnamese. Labels were made with AI help and checked by one
+  person.
+\item \textbf{One model.} All results come from one local 9-billion-parameter model at
+  temperature~0. The planned comparison with Gemini Flash was not run, as no API key was available.
+\item \textbf{The planted-error test is a best case}: clear images and one synthetic error at a
+  time (Section~\ref{sec:e2}).
+\item \textbf{A proof of concept, not a product.} The API has no authentication, the records
+  store is a local file, amounts carry no currency, and the people in the operations simulation
+  were scripted.
+\end{itemize}
+
+\section{Recommendations and future work}
+
+For a company that wants to use such a system, the results suggest this order:
+\begin{enumerate}
+\item \textbf{Do not approve automatically on rules alone.} Check the vendor against a supplier
+  list and the invoice number against its expected format, and review a random sample of the
+  approved records.
+\item \textbf{Read number formats and header fields better} before improving the loop: these
+  cause most of the errors. A stronger model, or a prompt version tested on fresh data, comes
+  first.
+\item \textbf{Add rules that Vietnamese VAT invoices make possible}: the VAT amount against the
+  printed rate, the amount in words, and the format of the seller's tax code.
+\item \textbf{Target corrections more finely}: accept from a revision only the numbers that enter
+  the broken rule, and never a value that was not printed.
+\item \textbf{Prepare for production}: authentication, a currency field, separate recipients for
+  the reviewer's and the manager's form, and a connection to the accounting system.
+\end{enumerate}
+
+\section{Closing remarks}
+
+The assigned topic asked how a low-code AI agent platform can support business operations. The answer
+this project gives is a division of labor: the low-code platform is good at connecting steps and
+people, the AI model at reading documents of any layout, and plain rules at deciding what a machine
+may finish alone. The main lesson is that the last part deserves the most care, because an automated
+process hides its mistakes better than a manual one.

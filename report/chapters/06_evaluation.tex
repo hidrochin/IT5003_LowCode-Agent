@@ -1,5 +1,5 @@
 % ============================ CHAPTER 4 ============================
-\chapter{Experimental Setup and Quantitative Evaluation}
+\chapter{Evaluation and Results}
 \label{ch:eval}
 
 \section{Experiments}
@@ -157,16 +157,15 @@ Max revisions & \res{qwen/meta/maxrev} \\
 Prompt version & \res{qwen/meta/prompt} \\
 Planted experiment (E2) & seed \res{qwenpl/meta/seed}, at most \res{qwenpl/meta/perrecord} trials per record, first passes of run \res{qwenpl/meta/runid} \\
 Pre-label model (VN labels only) & \code{gemma4-12b-32k} (Ollama), never used for evaluation \\
-Final model (planned) & Gemini Flash (\code{gemini-3.8-flash} via Google's OpenAI-compatible endpoint, low thinking). \pending{Gemini run: model id confirmed with a real key, thinking level, free-tier limits met, and which documents were allowed to be sent to the cloud.} \\
 Hardware & MacBook Pro (Apple M2 Pro, 32\,GB unified memory), Ollama 0.40.25 \\
 \bottomrule
 \end{tabularx}}
 \end{table}
 
 The plan named Gemini Flash as the model for the formal benchmark and a local model as an
-optional development tool. No Gemini key was available when the dataset was frozen, so all
-results reported here use the local model; prompts frozen on it have not yet been re-checked
-on Gemini. Only public documents may be sent to the cloud API.
+optional development tool. No Gemini key was available during the project, so all results
+reported here use the local model, which sends no document to a cloud service. The code
+switches to a cloud model by configuration alone; that run is left as future work.
 
 \section{Scoring and metrics}
 \label{sec:metrics}
@@ -222,13 +221,6 @@ per-run rates in percentage points. Results are reported per subset and pooled.
 labeled, so this row is total-amount accuracy. $^{b}$~Paired on the same record and run.
 $^{c}$~Keys split by whether the validator flagged the field in the single-pass output.
 $\Delta$ = self-correct $-$ single pass.}
-\end{table}
-
-\begin{table}[htbp]
-\caption{E1 per-field accuracy on CORD-v2, pooled over runs. Corrected / Regressed are paired
-counts (wrong$\rightarrow$right / right$\rightarrow$wrong).}
-\label{tab:e1-cord-fields}
-\resulttable{qwen_cord_perfield}{CORD per-field table.}
 \end{table}
 
 \begin{table}[htbp]
@@ -294,13 +286,14 @@ Description accuracy was therefore \res{qwen/cord/sp/field/line_items.descriptio
 accuracy \res{qwen/cord/sp/field/line_items.count/full}. The spelling ``corrections'' are a
 direct conflict with the instruction to copy text exactly; a reader might prefer them, but the
 scoring follows the printed text. None of these errors can be caught by arithmetic or format
-rules, which is the limitation stated in Chapter~\ref{ch:problem}.
+rules, which is the limitation stated in Chapter~\ref{ch:intro}.
 
 \textbf{Conclusion for E1 on CORD.} CORD shows that the loop does \emph{no harm} when the model
 is already consistent: no regression, no extra cost. It cannot show a benefit, because there
 was nothing for the rules to flag. Any benefit must come from documents where the model's first
 reading is inconsistent; Sections~\ref{sec:e2} and~\ref{sec:e1-vn} look for it.
 
+\clearpage
 \section{E2: planted-error experiment}
 \label{sec:e2}
 
@@ -345,31 +338,6 @@ trials by subset.}
 \caption{E2 outcomes by subset (counts; tokens and latency per trial).}
 \label{tab:e2-subset}
 \resulttable{qwenpl_by_subset}{Planted-error results by subset.}
-\end{table}
-
-\begin{table}[htbp]
-\caption{E2 outcomes by planted target (counts; tokens and latency per trial).}
-\label{tab:e2-target}
-\resulttable{qwenpl_by_target}{Planted-error results by target.}
-\end{table}
-
-\begin{table}[htbp]
-\caption{E2 outcomes by mutation.}
-\label{tab:e2-mutation}
-\resulttable{qwenpl_by_mutation}{Planted-error results by mutation.}
-\end{table}
-
-\begin{table}[htbp]
-\caption{E2 outcomes by the rules the planted error broke.}
-\label{tab:e2-rules}
-\resulttable{qwenpl_by_rules}{Planted-error results by rules broken.}
-\end{table}
-
-\begin{table}[htbp]
-\caption{E2 plant coverage: for how many clean records each target could be planted so that a
-rule breaks, and why it could not (zero model calls).}
-\label{tab:e2-coverage}
-\resulttable{qwenpl_coverage}{Planted-error coverage table.}
 \end{table}
 
 Over both subsets the loop cleared \res{qwenpl/overall/cleared/full} and repaired
@@ -451,7 +419,7 @@ in a first-pass output in E1, so it is a tendency of the model, which the coarse
 through. A finer merge
 would take only the fields that enter the violated identity (for rule~4, the item
 \emph{amounts}) and refuse null-to-value changes in fields no rule flagged individually
-(Chapter~\ref{ch:limits}).
+(Section~\ref{ch:limits}).
 
 \section{E1 on the Vietnamese subset}
 \label{sec:e1-vn}
@@ -468,13 +436,6 @@ as in Table~\ref{tab:e1-cord}.}
 \caption{E1 per-field accuracy on the Vietnamese subset.}
 \label{tab:e1-vn-fields}
 \resulttable{qwen_vn_perfield}{VN per-field table.}
-\end{table}
-
-\begin{table}[htbp]
-\caption{E1 pooled over both subsets (\res{qwen/all/records} records $\times$
-\res{qwen/meta/runs} runs).}
-\label{tab:e1-all}
-\resulttable{qwen_all_headline}{Pooled A/B headline table.}
 \end{table}
 
 \textbf{The loop triggers, and it makes records consistent.} Unlike on CORD, the first reading
@@ -585,18 +546,6 @@ accurate (\res{qwenpl/subset/vn/gt/accuracysource} against
 the mechanism still works in most trials, but a second look at a hard image can settle on a
 different, consistent reading.
 
-\section{E1 with Gemini Flash}
-\label{sec:gemini}
-
-\pendingblock{Planned final model. Run once an API key exists, on public documents only (CORD
-and the public part of the VN subset, as agreed with the team lead), then
-\code{make\_tables.py gemini=results/<dir>}; tables appear as \code{gemini\_*}.}
-\begin{table}[htbp]
-\caption{E1 with Gemini Flash, pooled.}
-\label{tab:gemini}
-\resulttable{gemini_all_headline}{Gemini A/B headline table.}
-\end{table}
-
 \section{Qualitative case studies}
 
 The plan asked for four representative cases. Table~\ref{tab:cases} maps them to the cases
@@ -666,13 +615,9 @@ and cheap to fix.
 \item \textbf{Selection of CORD.} The consistency filter removes receipts whose labels break a
   rule, which may also remove documents on which a model's reading would be inconsistent.
 \item \textbf{AI-assisted VN labels} (Section~\ref{sec:vn-data}), checked by one person.
-\item \textbf{One model so far}, run locally; the planned Gemini run is pending, and prompt
-  \res{prompt/version} was frozen on the local model.
+\item \textbf{One model}, run locally; the planned Gemini run was not done
+  (no API key), so nothing here shows how the findings carry over to a stronger model.
 \item \textbf{Determinism.} Temperature 0 made scores identical across runs, so the three runs
   measure little variance; raw output still differed once.
 \item \textbf{Planted errors are synthetic} (Section~\ref{sec:e2}).
-\item \textbf{Uncommitted changes at run time.} The reported results were produced at commits
-  \res{qwen/meta/commit} and \res{qwenpl/meta/commit} (Appendix~\ref{app:repro}); the
-  uncommitted changes were in the workflow layer, not in the extraction code, and the cache keys
-  include the prompt text and schema, so a rerun from the cache reproduces them.
 \end{itemize}
