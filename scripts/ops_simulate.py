@@ -37,9 +37,7 @@ import argparse
 import json
 import os
 import random
-import secrets
 import sqlite3
-import subprocess
 import sys
 import time
 from contextlib import closing
@@ -50,11 +48,12 @@ from typing import Any
 
 import httpx
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from eval.metrics import score_record  # noqa: E402
 from eval.normalize import field_match  # noqa: E402
+from scripts import dify  # noqa: E402
+from scripts.dify import ROOT, psql, records_api, records_db  # noqa: E402
 from src.schema import (  # noqa: E402
     CRITICAL_FIELDS,
     LINE_ITEM_FIELDS,
@@ -67,7 +66,6 @@ SCENARIOS = ROOT / "eval" / "ops_scenarios.json"
 CORD_GT = ROOT / "data" / "ground_truth.json"
 ORDER_SEED = 7
 USER = "ops-sim"
-DB_CONTAINER = "docker-db_postgres-1"
 MONEY_SCALARS = ("subtotal", "discount_amount", "service_charge", "tax_amount", "total_amount")
 TEXT_FIELDS = ("vendor_name", "invoice_number", "invoice_date")
 
@@ -177,23 +175,11 @@ def manager_action(flags: list[dict[str, Any]]) -> str:
 # ---------------------------------------------------------------- Dify
 
 
-def _sse(response: httpx.Response):
-    for line in response.iter_lines():
-        if line.startswith("data:"):
-            text = line[5:].strip()
-            if text:
-                try:
-                    yield json.loads(text)
-                except json.JSONDecodeError:
-                    continue
-
-
 class Workflow:
     """The published workflow over Dify's Service API: upload, run, answer forms."""
 
-    def __init__(self, base: str, key: str):
-        self.http = httpx.Client(base_url=base, headers={"Authorization": f"Bearer {key}"},
-                                 timeout=httpx.Timeout(600, connect=10))
+    def __init__(self, key: str):
+        self.http = dify.client(key, timeout=600)
 
     def upload(self, path: Path) -> str:
         with path.open("rb") as fh:
@@ -210,7 +196,7 @@ class Workflow:
                 r.read()
                 out["error"] = f"HTTP {r.status_code}: {r.text[:300]}"
                 return out
-            for ev in _sse(r):
+            for ev in dify.events(r):
                 kind = ev.get("event")
                 out["run_id"] = ev.get("workflow_run_id") or out["run_id"]
                 if kind == "human_input_required":
@@ -244,30 +230,6 @@ class Workflow:
             self.http.stream("GET", f"/workflow/{run_id}/events", params={"user": USER}), seen)
 
 
-def _psql(sql: str) -> str:
-    out = subprocess.run(
-        ["docker", "exec", DB_CONTAINER, "psql", "-U", "postgres", "-d", "dify", "-At", "-c", sql],
-        capture_output=True, text=True, check=True)
-    return out.stdout.strip()
-
-
-def create_temp_key(app_name: str) -> tuple[str, str]:
-    """A temporary Service API key for the app, inserted the way Dify stores its keys."""
-    row = _psql(f"select id, tenant_id from apps where name = '{app_name}' "
-                "order by created_at desc limit 1;")
-    if not row:
-        raise SystemExit(f"No Dify app named {app_name!r}")
-    app_id, tenant_id = row.split("|")
-    token = "app-" + secrets.token_urlsafe(18)
-    key_id = _psql(f"insert into api_tokens (app_id, tenant_id, type, token) values "
-                   f"('{app_id}', '{tenant_id}', 'app', '{token}') returning id;").splitlines()[0]
-    return key_id, token
-
-
-def delete_temp_key(key_id: str) -> None:
-    _psql(f"delete from api_tokens where id = '{key_id}';")
-
-
 def reset_dify() -> int:
     """Delete the simulation's runs from Dify (Logs page): every run started by the end user
     USER, with its node executions, forms, pauses and uploaded files. Returns the run count.
@@ -279,10 +241,10 @@ def reset_dify() -> int:
     forms = f"select id from hitlv2_forms where workflow_run_id in ({runs})"
     pauses = f"select id from workflow_pauses where workflow_run_id in ({runs})"
     nodes = f"select id from workflow_node_executions where workflow_run_id in ({runs})"
-    n_runs = int(_psql(f"select count(*) from workflow_runs where created_by in ({users});"))
-    keys = [k for k in _psql(f"select key from upload_files where created_by in ({users});")
+    n_runs = int(psql(f"select count(*) from workflow_runs where created_by in ({users});"))
+    keys = [k for k in psql(f"select key from upload_files where created_by in ({users});")
             .splitlines() if k]
-    _psql(
+    psql(
         "begin;"
         f"delete from hitlv2_audit_events where form_id in ({forms});"
         f"delete from hitlv2_delivery_attempts where form_id in ({forms});"
@@ -308,22 +270,13 @@ def reset_dify() -> int:
 # ---------------------------------------------------------------- records
 
 
-def records_api() -> httpx.Client:
-    return httpx.Client(base_url=os.getenv("RECORDS_API", "http://localhost:8000"), timeout=30)
-
-
-def records_db() -> Path:
-    p = Path(os.getenv("RECORDS_DB", "data/records/records.db"))
-    return p if p.is_absolute() else ROOT / p
-
-
 def sim_sources(batch: list[dict[str, Any]]) -> set[str]:
     return {Path(i["image"]).name for i in batch}
 
 
 def sim_run_ids() -> set[str]:
     """Dify runs started by the simulation's end user."""
-    out = _psql("select r.id from workflow_runs r join end_users u on r.created_by = u.id "
+    out = psql("select r.id from workflow_runs r join end_users u on r.created_by = u.id "
                 f"where u.session_id = '{USER}';")
     return {line for line in out.splitlines() if line}
 
@@ -658,14 +611,10 @@ def cmd_run(args) -> int:
         print(f"reset: deleted {reset(load_batch())} earlier simulation record(s) and "
               f"{reset_dify()} Dify run(s)")
     app = os.getenv("DIFY_APP_NAME", "Invoice Extraction Agent")
-    key = os.getenv("DIFY_WORKFLOW_KEY")
-    key_id = None
-    if not key:
-        key_id, key = create_temp_key(app)
     started = datetime.now().isoformat(timespec="seconds")
     rows = []
-    try:
-        wf = Workflow(os.getenv("DIFY_API", "http://localhost/v1"), key)
+    with dify.service_key("DIFY_WORKFLOW_KEY", app) as key:
+        wf = Workflow(key)
         api = records_api()
         for n, item in enumerate(batch, 1):
             row = None
@@ -686,9 +635,6 @@ def cmd_run(args) -> int:
                                           f"wrong={len(row['wrong_final'])}")
             print(f"[{n:2d}/{len(batch)}] {item['id']:<9} {row.get('machine_s', 0):6.1f}s  "
                   f"{status}")
-    finally:
-        if key_id:
-            delete_temp_key(key_id)
     meta = {"started": started, "finished": datetime.now().isoformat(timespec="seconds"),
             "app": app, "order_seed": ORDER_SEED, "limit": args.limit, "only": args.only}
     summary = summarize(rows)

@@ -74,18 +74,17 @@ same questions work on demo or real data. Each turn checks: the right tool was c
 `review_record` was **not** called before the user confirmed), the answer contains the right ids,
 amounts and names, it is in the question's language, and the record's status afterwards.
 
-1. In the app: **API Access** (left sidebar) → **API Key** (top right) → **Create new Secret key**
-   → copy it (`app-...`).
-2. Run it:
-   ```bash
-   # on the demo data (seeded first, removed afterwards)
-   DIFY_ASSISTANT_KEY=app-... uv run python scripts/assistant_eval.py run --seed
-   # on whatever the workflow has stored (no seed); approvals it makes are undone afterwards
-   DIFY_ASSISTANT_KEY=app-... uv run python scripts/assistant_eval.py run
-   ```
-   One line per case (PASS/FAIL, latency, tools called), then the pass rate. Details (every
-   answer and tool call) are in `results/<timestamp>_assistant/summary.json`.
-3. Delete the key afterwards if you don't need it (**API Key** → trash icon).
+```bash
+# on the demo data (seeded first, removed afterwards)
+uv run python scripts/assistant_eval.py run --seed
+# on whatever the workflow has stored (no seed); approvals it makes are undone afterwards
+uv run python scripts/assistant_eval.py run
+```
+
+One line per case (PASS/FAIL, latency, tools called), then the pass rate. Details (every answer and
+tool call) are in `results/<timestamp>_assistant/summary.json`. No API key is needed: the script
+creates a temporary one in Dify's database and deletes it at the end. To use your own, set
+`DIFY_ASSISTANT_KEY=app-...`.
 
 Approvals and rejections the assistant makes during the run are undone (status set back with
 actor `assistant-eval`), but they stay in the records' `review_log`.

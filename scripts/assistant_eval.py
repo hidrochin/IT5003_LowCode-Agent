@@ -4,7 +4,7 @@ Usage:
     uv run python scripts/assistant_eval.py schema      # -> dify/invoice_records_tool.json
     uv run python scripts/assistant_eval.py seed        # add the demo records (source wave2d-seed)
     uv run python scripts/assistant_eval.py unseed      # delete them again
-    DIFY_ASSISTANT_KEY=app-... uv run python scripts/assistant_eval.py run [--seed]
+    uv run python scripts/assistant_eval.py run [--seed]
 
 schema
     The OpenAPI schema of the "invoice-records" Custom Tool, cut from the API's own schema: the
@@ -24,14 +24,14 @@ run
     via PATCH, actor "assistant-eval"). --seed seeds first and unseeds after. Output:
     results/<timestamp>_assistant/summary.json (results/ is gitignored).
 
-Environment: DIFY_API (http://localhost/v1), DIFY_ASSISTANT_KEY (the app's Service API key),
-RECORDS_API (http://localhost:8000), RECORDS_DB (data/records/records.db).
+Environment: DIFY_API (http://localhost/v1), DIFY_ASSISTANT_KEY (the app's Service API key; if
+unset, a temporary key is created in Dify's database and deleted afterwards), RECORDS_API
+(http://localhost:8000), RECORDS_DB (data/records/records.db).
 """
 
 import argparse
 import copy
 import json
-import os
 import re
 import sys
 import time
@@ -41,15 +41,16 @@ from typing import Any
 
 import httpx
 
-ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from scripts import dify  # noqa: E402
+from scripts.dify import ROOT, records_api, records_db  # noqa: E402
+
+APP_NAME = "AP Assistant"
 QUESTIONS = ROOT / "eval" / "assistant_questions.json"
 TOOL_SCHEMA = ROOT / "dify" / "invoice_records_tool.json"
 SEED_SOURCE = "wave2d-seed"
 TOOL_OPS = ("search_records", "record_summary", "spend_summary", "queue_overview", "review_record")
-
-
-def records_api() -> str:
-    return os.getenv("RECORDS_API", "http://localhost:8000").rstrip("/")
 
 
 # ---------------------------------------------------------------- schema
@@ -57,7 +58,6 @@ def records_api() -> str:
 
 def tool_schema() -> dict:
     """The API's OpenAPI schema reduced to the assistant's tools."""
-    sys.path.insert(0, str(ROOT))
     from src.api import app
 
     full = copy.deepcopy(app.openapi())
@@ -157,9 +157,9 @@ def seed_records(month: str) -> list[tuple[dict, str]]:
 
 def cmd_seed(_args) -> int:
     month = datetime.now().strftime("%Y-%m")
-    with httpx.Client(timeout=30) as http:
+    with records_api() as http:
         for invoice, status in seed_records(month):
-            r = http.post(f"{records_api()}/records",
+            r = http.post("/records",
                           json={"record": invoice, "status": status, "source": SEED_SOURCE})
             r.raise_for_status()
             body = r.json()
@@ -169,11 +169,9 @@ def cmd_seed(_args) -> int:
 
 
 def cmd_unseed(_args) -> int:
-    sys.path.insert(0, str(ROOT))
     from src.records import RecordStore
 
-    db = Path(os.getenv("RECORDS_DB", "data/records/records.db"))
-    store = RecordStore(db if db.is_absolute() else ROOT / db)
+    store = RecordStore(records_db())
     ids = [r.id for r in store.list() if r.source == SEED_SOURCE]
     for i in ids:
         store.delete(i)
@@ -186,15 +184,15 @@ def cmd_unseed(_args) -> int:
 
 def facts() -> dict[str, Any]:
     """Expected values for the question templates, from the records API."""
-    with httpx.Client(timeout=30) as http:
-        records = http.get(f"{records_api()}/records").json()
-        today = http.get(f"{records_api()}/query/queues").json()["today"]
+    with records_api() as http:
+        records = http.get("/records").json()
+        today = http.get("/query/queues").json()["today"]
         month = today[:7]
-        by_month = http.get(f"{records_api()}/query/spend",
+        by_month = http.get("/query/spend",
                             params={"group_by": "month", "top": 50}).json()["groups"]
-        month_vendor = http.get(f"{records_api()}/query/spend",
+        month_vendor = http.get("/query/spend",
                                 params={"month": month, "top": 1}).json()["groups"]
-        top_vendor = http.get(f"{records_api()}/query/spend", params={"top": 1}).json()["groups"]
+        top_vendor = http.get("/query/spend", params={"top": 1}).json()["groups"]
 
     def flagged(r, code):
         return any(f["code"] == code for f in r["business_flags"])
@@ -368,10 +366,7 @@ def ask(http: httpx.Client, query: str, conversation_id: str | None) -> dict:
             r.read()
             return {"answer": "", "tool_calls": [], "latency_s": round(time.time() - t0, 2),
                     "conversation_id": conv, "error": f"HTTP {r.status_code}: {r.text[:300]}"}
-        for line in r.iter_lines():
-            if not line.startswith("data:"):
-                continue
-            ev = json.loads(line[5:])
+        for ev in dify.events(r):
             conv = ev.get("conversation_id") or conv
             kind = ev.get("event")
             if kind == "agent_thought":
@@ -402,10 +397,11 @@ def ask(http: httpx.Client, query: str, conversation_id: str | None) -> dict:
 
 
 def cmd_run(args) -> int:
-    key = os.getenv("DIFY_ASSISTANT_KEY")
-    if not key:
-        print("Set DIFY_ASSISTANT_KEY to the AP Assistant's Service API key (app-...).")
-        return 2
+    with dify.service_key("DIFY_ASSISTANT_KEY", APP_NAME) as key:
+        return run_cases(args, key)
+
+
+def run_cases(args, key: str) -> int:
     if args.seed:
         cmd_seed(args)
     try:
@@ -413,9 +409,8 @@ def cmd_run(args) -> int:
         cases = json.loads(QUESTIONS.read_text())["cases"]
         if args.only:
             cases = [c for c in cases if c["id"] in args.only]
-        dify = httpx.Client(base_url=os.getenv("DIFY_API", "http://localhost/v1"),
-                            headers={"Authorization": f"Bearer {key}"}, timeout=300)
-        rec_api = httpx.Client(base_url=records_api(), timeout=30)
+        chat = dify.client(key, timeout=300)
+        rec_api = records_api()
 
         def status_of(i: int) -> str | None:
             r = rec_api.get(f"/records/{i}")
@@ -433,7 +428,7 @@ def cmd_run(args) -> int:
                       for t in turns if t.get("state")}
             conv, outs, fails = None, [], []
             for turn in turns:
-                out = ask(dify, turn["query"], conv)
+                out = ask(chat, turn["query"], conv)
                 conv = out["conversation_id"]
                 out["query"] = turn["query"]
                 out["fails"] = check_turn(turn, out, status_of, case["lang"])
@@ -459,7 +454,7 @@ def cmd_run(args) -> int:
     lat = sorted(r["latency_s"] for r in scored)
     summary = {
         "created": datetime.now().isoformat(timespec="seconds"),
-        "dify_api": os.getenv("DIFY_API", "http://localhost/v1"),
+        "dify_api": dify.api_url(),
         "seeded": bool(args.seed),
         "cases": len(results),
         "scored": len(scored),
