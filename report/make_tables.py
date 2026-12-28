@@ -4,10 +4,13 @@
     uv run python report/make_tables.py results/<ab_dir> results/<planted_dir> ...
     uv run python report/make_tables.py qwen=results/<dir> gemini=results/<dir> ...
 
-Each argument is a results directory written by `eval.evaluate` (A/B benchmark) or
-`eval.planted` (planted-error experiment), optionally prefixed with `label=`. Without a label,
-one is derived from the model name (letters before the first non-letter: `qwen3.5-9b-24k` ->
-`qwen`), plus `pl` for a planted run (`qwenpl`). Labels must be lowercase letters.
+Each argument is a results directory written by `eval.evaluate` (A/B benchmark),
+`eval.planted` (planted-error experiment), `scripts/ops_simulate.py` (operations simulation) or
+`scripts/assistant_eval.py` (AP-assistant evaluation), optionally prefixed with `label=`; the kind
+is detected from the content of summary.json. Without a label, one is derived from the model name
+(letters before the first non-letter: `qwen3.5-9b-24k` -> `qwen`), plus `pl` for a planted run
+(`qwenpl`); the other two are `ops` and `assistant`. Labels must be lowercase letters.
+Arguments replace the defaults, so pass every directory the report needs.
 
 Only `summary.json` (and `config.json`) are required. `records.jsonl` of an A/B run is read if
 present, for one extra statistic (run-to-run differences in raw output).
@@ -19,6 +22,8 @@ Writes report/generated/ (wiped first, so stale tables never survive):
 - <label>_<group>_headline.tex, <label>_<group>_perfield.tex, <label>_groups.tex   (A/B)
 - <label>_overall.tex, <label>_by_target.tex, <label>_by_mutation.tex, <label>_by_rules.tex,
   <label>_coverage.tex, <label>_notrepaired.tex                                  (planted)
+- <label>_overview.tex, <label>_paths.tex, <label>_scenarios.tex, <label>_escaped.tex  (ops)
+- <label>_cases.tex                                                              (assistant)
 - data_cord_exclusions.tex  from data/cord_provenance.json (tracked, CORD only)
 - sources.tex            which result directories, commits and models produced the tables
 
@@ -26,7 +31,9 @@ When the local vn ground truth exists (data/local/, git-ignored), it also define
 (subset composition) and <label>/vnerr/* (classification of the vn errors) — counts only.
 
 PRIVACY: the repo is public. A/B tables are aggregates; the planted "not repaired" table lists
-per-record values, so it is written only for CORD records (vn rows are dropped with a note).
+per-record values, so it is written only for CORD records (vn rows are dropped with a note). The
+ops tables name records only from the public CORD and synthetic subsets, and never print values or
+error texts; the assistant table never prints questions, answers or expected facts.
 """
 
 from __future__ import annotations
@@ -40,17 +47,22 @@ import textwrap
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
+from statistics import mean, median
 from typing import Any
 
 REPORT_DIR = Path(__file__).resolve().parent
 ROOT = REPORT_DIR.parent
 OUT = REPORT_DIR / "generated"
 
-# The final runs on the frozen dataset (23 Dec 2026: 18 vn + 30 cord).
+# The final runs on the frozen dataset (18 vn + 30 cord), rerun 28 Dec 2026 from a clean commit.
 DEFAULT_DIRS = (
-    "results/20261223-233529_qwen3.5-9b-24k",
-    "results/20261223-233828_planted_qwen3.5-9b-24k",
+    "results/20261228-220908_qwen3.5-9b-24k",
+    "results/20261228-220909_planted_qwen3.5-9b-24k",
 )
+# The operations simulation and the assistant evaluation. If set to None, their keys stay undefined
+# (visible \pending boxes in the report).
+DEFAULT_OPS_DIR: str | None = "results/20261228-221708_ops"
+DEFAULT_ASSISTANT_DIR: str | None = "results/20261228-222241_assistant"
 
 SP, SC = "single_pass", "self_correct"
 ARMS = {SP: "sp", SC: "sc"}
@@ -199,7 +211,7 @@ COST = (
 
 
 def ab_tables(label: str, run_dir: Path, summary: Mapping[str, Any], defs: Defs) -> None:
-    src = [str(run_dir.relative_to(ROOT)) if run_dir.is_relative_to(ROOT) else str(run_dir)]
+    src = [rel(run_dir)]
     meta = summary["meta"]
     define_meta(defs, label, meta, extra={"runs": len(summary["run_ids"])})
 
@@ -424,7 +436,7 @@ OUTCOME_HEAD = ["Group", "Trials", "Cleared", "Repaired", "Collateral", "Cons.-b
 
 
 def planted_tables(label: str, run_dir: Path, summary: Mapping[str, Any], defs: Defs) -> None:
-    src = [str(run_dir.relative_to(ROOT)) if run_dir.is_relative_to(ROOT) else str(run_dir)]
+    src = [rel(run_dir)]
     meta, plan, overall = summary["meta"], summary["plan"], summary["overall"]
     define_meta(defs, label, meta, extra={"seed": meta.get("seed"),
                                           "perrecord": meta.get("per_record"),
@@ -555,7 +567,284 @@ def planted_not_repaired(rows_in: Sequence[Mapping[str, Any]]) -> str:
     return out
 
 
+# ---------------------------------------------------------------- operations simulation
+
+OPS_GROUPS = {"all": "All", "cord": "CORD-v2", "synthetic": "Synthetic"}
+STATUS_NAMES = {
+    "auto_approved": "auto-approved",
+    "needs_review": "needs review",
+    "pending_approval": "pending approval",
+    "reviewed": "reviewed",
+    "rejected": "rejected",
+}
+OPS_PATHS = ("auto", "review", "manager", "review → manager")
+# summary field -> (key, table row)
+OPS_RATES = {
+    "straight_through": ("straightthrough", "Straight-through (auto-approved)"),
+    "escaped_any_field": ("escapedany", "Escaped: any labeled field wrong"),
+    "escaped_critical": ("escapedcritical", "Escaped: a critical field wrong"),
+    "escaped_money": ("escapedmoney", "Escaped: an amount wrong"),
+    "field_errors_in_approved": ("fielderrors", "Wrong fields in approved records"),
+}
+OPS_COST = (
+    ("calls", "calls", ".2f"),
+    ("tokens", "tokens", ",.0f"),
+    ("model_latency_s", "latency", ".1f"),
+    ("machine_s", "machine", ".1f"),
+)
+CORRECTABLE = (*FIELD_ORDER[:8], "line_items")
+# Scenario kind -> (name, expected route), from the table in docs/ops_simulation.md: the JSON
+# (eval/ops_scenarios.json) has no expected route.
+OPS_SCENARIOS = {
+    "clean": ("Clean", "auto"),
+    "high_amount": ("High amount", "manager"),
+    "printed_line_error": ("Printed line-item error", "review → reject"),
+    "printed_total_error": ("Printed grand-total error", "review → reject"),
+    "duplicate": ("Re-submitted duplicate", "review → reject"),
+    "future_date": ("Future date", "review → reject"),
+    "no_invoice_number": ("No invoice number", "auto"),
+    "degraded": ("Degraded scan", "depends on the reading"),
+    "discount": ("Trade discount", "auto"),
+    "degraded_high_amount": ("Degraded scan, high amount", "manager"),
+}
+
+
+def put(defs: Defs, key: str, value: Any, fmt: str = "") -> None:
+    """Define a number; a missing one stays undefined, so the report shows a \\pending box."""
+    if value is not None:
+        define(defs, key, num(value, fmt))
+
+
+def put_rate(defs: Defs, key: str, s: Mapping[str, Any] | None) -> None:
+    """define_rate, plus key/rate as an alias of key; undefined if missing."""
+    if s is not None:
+        define_rate(defs, key, s)
+        define(defs, f"{key}/rate", defs[key])
+
+
+def ops_rate(block: Mapping[str, Any], name: str) -> dict[str, Any] | None:
+    """The simulation's {n, d, rate}; the rate is recomputed, as the stored one is rounded."""
+    s = block.get(name) or {}
+    if s.get("n") is None or s.get("d") is None:
+        return None
+    return _count(s["n"], s["d"])
+
+
+def ops_path(row: Mapping[str, Any]) -> str:
+    return " → ".join(row.get("forms") or ["auto"])
+
+
+def ops_done(rows: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """Rows without an error, as in the simulation's own summary."""
+    return [r for r in rows if not r.get("error") and r.get("final_status")]
+
+
+def ops_unreviewed(row: Mapping[str, Any]) -> bool:
+    """Approved (automatically, or by the manager only) without a human review."""
+    return (row["final_status"] in ("auto_approved", "reviewed")
+            and "review" not in (row.get("forms") or []))  # fmt: skip
+
+
+def status_name(status: str) -> str:
+    return STATUS_NAMES.get(status) or tex(status).replace("\\_", " ")
+
+
+def counts_text(counts: Mapping[str, int] | None, name: Any = tex) -> str:
+    return ", ".join(f"{name(k)} {n}" for k, n in (counts or {}).items()) or "---"
+
+
+def ops_tables(label: str, run_dir: Path, summary: Mapping[str, Any], defs: Defs) -> None:
+    src = [rel(run_dir)]
+    meta, s, rows = summary.get("meta") or {}, summary["summary"] or {}, summary["rows"] or []
+    for k, v in (("app", meta.get("app")), ("orderseed", meta.get("order_seed")),
+                 ("started", (meta.get("started") or "")[:10] or None)):  # fmt: skip
+        define(defs, f"{label}/meta/{k}", tex("---" if v is None else v))
+    if meta.get("limit") or meta.get("only"):
+        print(f"warning: {label} is a partial run (--limit/--only)", file=sys.stderr)
+
+    put(defs, f"{label}/invoices", s.get("invoices"))
+    if s.get("errors") is not None:
+        put(defs, f"{label}/errors", len(s["errors"]))
+    for g in OPS_GROUPS:
+        block, base = s.get(g) or {}, f"{label}/{g}"
+        put(defs, f"{base}/invoices", block.get("invoices"))
+        put(defs, f"{base}/approvedunreviewed", block.get("approved_without_review"))
+        for name, (key, _) in OPS_RATES.items():
+            put_rate(defs, f"{base}/{key}", ops_rate(block, name))
+        for which in ("first", "final"):
+            define_counts(defs, f"{base}/{which}", block.get(f"{which}_status"), STATUS_NAMES)
+    if s.get("paths") is not None:
+        for p in dict.fromkeys([*OPS_PATHS, *s["paths"]]):
+            v, base = s["paths"].get(p) or {}, f"{label}/path/{re.sub('[^a-z]', '', p)}"
+            put(defs, f"{base}/invoices", v.get("invoices") or 0)
+            define(defs, f"{base}/mean", num(v.get("mean_machine_s"), ".1f"))
+            define(defs, f"{base}/median", num(v.get("median_machine_s"), ".1f"))
+            define_counts(defs, f"{base}/final", v.get("final_status") or {}, STATUS_NAMES)
+    reviewed, corrected = s.get("reviewed_invoices"), s.get("reviewed_with_corrections")
+    put(defs, f"{label}/reviewed/invoices", reviewed)
+    if reviewed is not None and corrected is not None:
+        put_rate(defs, f"{label}/reviewed/corrected", _count(corrected, reviewed))
+    define_counts(defs, f"{label}/correctedfield", s.get("reviewer_corrections_by_field"),
+                  CORRECTABLE)  # fmt: skip
+    for k in ("resubmitted", "flagged", "rejected", "false_flags"):
+        put(defs, f"{label}/duplicates/{k.replace('_', '')}", (s.get("duplicates") or {}).get(k))
+    for k, short, fmt in OPS_COST:
+        put(defs, f"{label}/cost/{short}", (s.get("cost_per_invoice") or {}).get(k), fmt)
+
+    write(f"{label}_overview", ops_overview(s), src)
+    write(f"{label}_paths", ops_paths(s.get("paths") or {}), src)
+    write(f"{label}_scenarios", ops_scenarios(rows), src)
+    write(f"{label}_escaped", ops_escaped(rows), src)
+
+
+def define_counts(
+    defs: Defs, base: str, counts: Mapping[str, int] | None, known: Iterable[str]
+) -> None:
+    """base/<name> for every known name (0 if not counted) and any other one that occurs."""
+    if counts is not None:
+        for name in dict.fromkeys([*known, *counts]):
+            put(defs, f"{base}/{name}", counts.get(name) or 0)
+
+
+def ops_overview(s: Mapping[str, Any]) -> str:
+    blocks = [s.get(g) or {} for g in OPS_GROUPS]
+
+    def rate_row(name: str) -> list[str]:
+        rates = [ops_rate(b, name) for b in blocks]
+        return [OPS_RATES[name][1], *("---" if r is None else pct_frac(r) for r in rates)]
+
+    def count_rows(field: str) -> Iterable[list[str]]:
+        counts = [b.get(field) for b in blocks]
+        for st in dict.fromkeys([*STATUS_NAMES, *(k for c in counts for k in c or {})]):
+            if any((c or {}).get(st) for c in counts):
+                yield [rf"\quad {status_name(st)}",
+                       *("---" if c is None else str(c.get(st) or 0) for c in counts)]  # fmt: skip
+
+    rows = [
+        ["Invoices processed", *(num(b.get("invoices"), "") for b in blocks)],
+        rate_row("straight_through"),
+        [r"\midrule \multicolumn{4}{@{}l}{\emph{Status after the automatic checks}}"],
+        *count_rows("first_status"),
+        [r"\midrule \multicolumn{4}{@{}l}{\emph{Final status}}"],
+        *count_rows("final_status"),
+        [r"\midrule \multicolumn{4}{@{}l}{\emph{Errors against the ground truth}}"],
+        ["Approved without a human review",
+         *(num(b.get("approved_without_review"), "") for b in blocks)],
+        *(rate_row(name) for name in list(OPS_RATES)[1:]),
+    ]  # fmt: skip
+    return tabularx("L r r r", ["Measure", *OPS_GROUPS.values()], rows, size=r"\small")
+
+
+def ops_paths(paths: Mapping[str, Mapping[str, Any]]) -> str:
+    order = [p for p in OPS_PATHS if p in paths] + [p for p in paths if p not in OPS_PATHS]
+    rows = [
+        [tex(p), num(paths[p].get("invoices"), ""),
+         counts_text(paths[p].get("final_status"), status_name),
+         num(paths[p].get("mean_machine_s"), ".1f"), num(paths[p].get("median_machine_s"), ".1f")]
+        for p in order
+    ] or [[r"\multicolumn{5}{@{}l}{\emph{None.}}"]]  # fmt: skip
+    return tabularx("l r L r r", ["Path", "Invoices", "Final status", "Mean time (s)",
+                                  "Median time (s)"], rows, size=r"\small")  # fmt: skip
+
+
+def ops_scenarios(rows_in: Sequence[Mapping[str, Any]]) -> str:
+    kinds: dict[str, list[Mapping[str, Any]]] = {}
+    for r in rows_in:
+        if r.get("subset") == "synthetic":
+            kinds.setdefault(r.get("kind") or "unknown", []).append(r)
+    rows = []
+    for kind in [k for k in OPS_SCENARIOS if k in kinds] + sorted(set(kinds) - set(OPS_SCENARIOS)):
+        name, expected = OPS_SCENARIOS.get(kind, (kind.replace("_", " "), "---"))
+        done = ops_done(kinds[kind])
+        routes = Counter(ops_path(r) for r in done)
+        if len(done) < len(kinds[kind]):
+            routes["error"] = len(kinds[kind]) - len(done)
+        unreviewed = [r for r in done if ops_unreviewed(r)]
+        rows.append([
+            tex(name), str(len(kinds[kind])), tex(expected), counts_text(routes),
+            counts_text(Counter(r["final_status"] for r in done), status_name),
+            str(sum(len(r.get("wrong_final") or []) for r in unreviewed)) if unreviewed else "---",
+        ])  # fmt: skip
+    return tabularx(
+        "L r L L L r",
+        ["Scenario", "Inv.", "Expected route", "Observed route", "Final status", "Escaped fields"],
+        rows or [[r"\multicolumn{6}{@{}l}{\emph{None.}}"]], size=r"\footnotesize",
+    )  # fmt: skip
+
+
+def ops_escaped(rows_in: Sequence[Mapping[str, Any]]) -> str:
+    escaped = [r for r in ops_done(rows_in) if ops_unreviewed(r) and r.get("wrong_final")]
+    # The batch has only public and synthetic invoices; anything else is never listed.
+    shown = [r for r in escaped if r.get("subset") in ("cord", "synthetic")]
+    rows = []
+    for r in sorted(shown, key=lambda r: r["id"]):
+        fields = Counter(re.sub(r"\[\d+\]", "", f) for f in r["wrong_final"])
+        kind = r.get("kind") or "---"
+        rows.append([
+            code(r["id"]), "CORD receipt" if kind == "cord" else
+            tex(OPS_SCENARIOS.get(kind, (kind.replace("_", " "),))[0]), tex(ops_path(r)),
+            ", ".join(code(f) + (rf" $\times$ {n}" if n > 1 else "") for f, n in fields.items()),
+        ])  # fmt: skip
+    out = tabularx("l l l L", ["Invoice", "Kind", "Path", "Wrong fields"],
+                   rows or [[r"\multicolumn{4}{@{}l}{\emph{None.}}"]], size=r"\footnotesize")  # fmt: skip
+    if len(shown) < len(escaped):
+        out += f"\n{{\\footnotesize {len(escaped) - len(shown)} other record(s) omitted.}}\n"
+    return out
+
+
+# ---------------------------------------------------------------- AP assistant
+
+LANGUAGES = {"en": "English", "vi": "Vietnamese"}
+
+
+def assistant_tables(label: str, run_dir: Path, summary: Mapping[str, Any], defs: Defs) -> None:
+    """Case latency and tokens are sums over the case's turns; skipped cases are not scored."""
+    results = summary["results"] or []
+    scored = [r for r in results if "skipped" not in r]
+    define(defs, f"{label}/meta/started", tex((summary.get("created") or "---")[:10]))
+    put(defs, f"{label}/cases", len(results))
+    put(defs, f"{label}/scored", len(scored))
+    put(defs, f"{label}/skipped", len(results) - len(scored))
+    put(defs, f"{label}/passed", sum(bool(r.get("passed")) for r in scored))
+    put_rate(defs, f"{label}/passrate",
+             _count(sum(bool(r.get("passed")) for r in scored), len(scored)))  # fmt: skip
+    for lang in dict.fromkeys([*LANGUAGES, *(r["lang"] for r in scored if r.get("lang"))]):
+        sub = [bool(r.get("passed")) for r in scored if r.get("lang") == lang]
+        put_rate(defs, f"{label}/lang/{lang}", _count(sum(sub), len(sub)))
+    latencies = [r["latency_s"] for r in scored if r.get("latency_s") is not None]
+    if latencies:
+        for name, fn in (("median", median), ("mean", mean), ("min", min), ("max", max)):
+            put(defs, f"{label}/latency/{name}", fn(latencies), ".1f")
+    turns = [[t.get("tokens") for t in r.get("turns") or []] for r in scored]
+    per_turn = [n for ts in turns for n in ts if n is not None]
+    per_case = [sum(ts) for ts in turns if ts and None not in ts]
+    put(defs, f"{label}/turns", sum(len(ts) for ts in turns))
+    if per_case:
+        put(defs, f"{label}/tokens/case", mean(per_case), ",.0f")
+    if per_turn:
+        put(defs, f"{label}/tokens/turn", mean(per_turn), ",.0f")
+    write(f"{label}_cases", assistant_cases(results), [rel(run_dir)])
+
+
+def assistant_cases(results: Sequence[Mapping[str, Any]]) -> str:
+    rows = []
+    for r in results:
+        calls = [c for t in r.get("turns") or [] for c in t.get("tool_calls") or []]
+        outcome = "skipped" if "skipped" in r else "yes" if r.get("passed") else r"\textbf{no}"
+        rows.append([
+            code(r["id"]), LANGUAGES.get(r.get("lang"), tex(r.get("lang") or "---")),
+            ", ".join(code(c.get("tool") or "?") for c in calls) or "---", outcome,
+            num(r.get("latency_s"), ".1f"),
+        ])  # fmt: skip
+    return tabularx("L l L l r", ["Case", "Language", "Tools called", "Passed", "Latency (s)"],
+                    rows or [[r"\multicolumn{5}{@{}l}{\emph{None.}}"]], size=r"\footnotesize")  # fmt: skip
+
+
 # ---------------------------------------------------------------- shared
+
+
+def rel(path: Path) -> str:
+    return str(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path)
 
 
 def define_meta(defs: Defs, label: str, meta: Mapping[str, Any], extra: Mapping[str, Any]) -> None:
@@ -707,10 +996,27 @@ def prompt_files(planted_dirs: Sequence[Path]) -> None:
         f.write("\n".join(define_global) + "\n")
 
 
-def auto_label(summary: Mapping[str, Any], planted: bool) -> str:
+def kind_of(summary: Mapping[str, Any]) -> str | None:
+    """Which script wrote this summary.json."""
+    if "summary" in summary and "rows" in summary:
+        return "ops"
+    if "results" in summary and "by_lang" in summary:
+        return "assistant"
+    if "plan" in summary:
+        return "planted"
+    return "A/B" if "groups" in summary else None
+
+
+TABLES = {"A/B": ab_tables, "planted": planted_tables, "ops": ops_tables,
+          "assistant": assistant_tables}  # fmt: skip
+
+
+def auto_label(summary: Mapping[str, Any], kind: str) -> str:
+    if kind in ("ops", "assistant"):
+        return kind
     model = (summary.get("meta") or {}).get("model") or "run"
     m = re.match(r"[A-Za-z]+", model)
-    return (m.group(0).lower() if m else "run") + ("pl" if planted else "")
+    return (m.group(0).lower() if m else "run") + ("pl" if kind == "planted" else "")
 
 
 def parse_arg(arg: str) -> tuple[str | None, Path]:
@@ -721,35 +1027,45 @@ def parse_arg(arg: str) -> tuple[str | None, Path]:
     return label, p if p.is_absolute() else ROOT / p
 
 
+def default_args() -> list[str]:
+    return [*DEFAULT_DIRS, *(d for d in (DEFAULT_OPS_DIR, DEFAULT_ASSISTANT_DIR) if d)]
+
+
 def main(argv: Sequence[str]) -> int:
-    args = list(argv) or list(DEFAULT_DIRS)
-    if OUT.exists():
-        shutil.rmtree(OUT)
-    OUT.mkdir(parents=True)
-    defs: Defs = {}
-    labels: Counter[str] = Counter()
-    sources = []
-    for arg in args:
+    args = list(argv) or default_args()
+    runs: dict[str, tuple[str, Path, Any]] = {}
+    for arg in args:  # check every input before wiping the previous output
         label, run_dir = parse_arg(arg)
         summary_path = run_dir / "summary.json"
         if not summary_path.exists():
             print(f"error: {summary_path} not found", file=sys.stderr)
             return 1
         summary = json.loads(summary_path.read_text(encoding="utf-8"))
-        planted = "plan" in summary
-        label = label or auto_label(summary, planted)
+        kind = kind_of(summary)
+        if kind is None:
+            print(f"error: {summary_path} is not a known kind of summary", file=sys.stderr)
+            return 1
+        label = label or auto_label(summary, kind)
         if not re.fullmatch(r"[a-z]+", label):
             print(f"error: label {label!r} must be lowercase letters", file=sys.stderr)
             return 1
-        labels[label] += 1
-        if labels[label] > 1:
+        if label in runs:
             print(f"error: label {label!r} used twice; pass label=dir", file=sys.stderr)
             return 1
-        (planted_tables if planted else ab_tables)(label, run_dir, summary, defs)
-        rel = run_dir.relative_to(ROOT) if run_dir.is_relative_to(ROOT) else run_dir
-        meta = summary["meta"]
-        sources.append((label, "planted" if planted else "A/B", str(rel), meta))
-        print(f"{label}: {'planted' if planted else 'A/B'} <- {rel}")
+        runs[label] = (kind, run_dir, summary)
+
+    if OUT.exists():
+        shutil.rmtree(OUT)
+    OUT.mkdir(parents=True)
+    defs: Defs = {}
+    sources = []
+    for label, (kind, run_dir, summary) in runs.items():
+        TABLES[kind](label, run_dir, summary, defs)
+        meta = summary.get("meta") or {}
+        # the simulation and the assistant evaluation record no model or commit, only a date
+        started = meta.get("started_at") or meta.get("started") or summary.get("created")
+        sources.append((label, kind, rel(run_dir), {**meta, "started_at": started}))
+        print(f"{label}: {kind} <- {rel(run_dir)}")
     cord_provenance(defs)
     vn_composition(defs)
 
@@ -757,15 +1073,16 @@ def main(argv: Sequence[str]) -> int:
     write("results", "\n".join(lines) + "\n", [s[2] for s in sources])
     write("sources", sources_table(sources), [s[2] for s in sources])
     prompt_files([ROOT / s[2] for s in sources if s[1] == "planted"])
-    print(f"{len(defs)} result keys, {len(list(OUT.glob('*.tex')))} files -> {OUT.relative_to(ROOT)}")
+    print(f"{len(defs)} result keys, {len(list(OUT.glob('*.tex')))} files -> {rel(OUT)}")
     return 0
 
 
 def sources_table(sources: Sequence[tuple[str, str, str, Mapping[str, Any]]]) -> str:
     rows = [
-        [code(label), kind, code(Path(path).name), code(meta.get("model") or "---"),
+        [code(label), kind, code(Path(path).name), code(meta["model"]) if meta.get("model") else "---",
          tex(meta.get("prompt_version") or "---"),
-         code((meta.get("git_commit") or "---")[:7]) + ("*" if meta.get("git_dirty") else ""),
+         (code(meta["git_commit"][:7]) if meta.get("git_commit") else "---")
+         + ("*" if meta.get("git_dirty") else ""),
          tex((meta.get("started_at") or "---")[:10])]
         for label, kind, path, meta in sources
     ]  # fmt: skip
