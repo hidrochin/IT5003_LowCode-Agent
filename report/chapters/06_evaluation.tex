@@ -99,7 +99,7 @@ only aggregate metrics for the subset and shows no Vietnamese document or extrac
 
 \textbf{Labeling protocol.} Each document goes through three steps:
 \begin{enumerate}
-\item \textbf{Pre-label} by a local model of a \emph{different family} from the evaluated one
+\item \textbf{Pre-label} by a local model of a \emph{different family} from the main evaluated one
   (\code{gemma4-12b-32k} via Ollama), so that the labels do not inherit the evaluated model's
   characteristic mistakes;
 \item \textbf{correction} of every field by Claude, an AI assistant, reading the image beside the
@@ -129,7 +129,8 @@ This protocol is AI-assisted, and that is a threat to validity
 (Section~\ref{sec:threats}): a label error that both the pre-label model and the corrector make
 would go unnoticed unless the human check catches it, and it would be scored against the
 evaluated model. The different model family and the mandatory human approval reduce the risk;
-they do not remove it.
+they do not remove it. For the comparison in Section~\ref{sec:models}, where the pre-label model is
+itself evaluated, the same effect would work in that model's favor.
 
 \textbf{Freeze record.} Frozen on 23 December 2026: \res{data/vn/records} Vietnamese documents
 (ground-truth file \code{data/local/ground\_truth\_vn.json}, SHA-256 prefix
@@ -149,23 +150,25 @@ the printed values; the document is kept as a case study (Section~\ref{sec:e1-vn
 \begin{tabularx}{\textwidth}{@{}P{4.6cm} L@{}}
 \headrow \hdr{Setting} & \hdr{Value} \\
 \midrule
-Evaluated model (E1, E2) & \code{\res{qwen/meta/model}}, served locally by Ollama (OpenAI-compatible endpoint \res{qwen/meta/host}); a 24k-context variant, since the plain tag loads with a 4k context \\
+Main evaluated model (E1, E2) & \code{\res{qwen/meta/model}}, served locally by Ollama (OpenAI-compatible endpoint \res{qwen/meta/host}); a 24k-context variant, since the plain tag loads with a 4k context \\
 Reasoning (``thinking'') & \res{qwen/meta/reasoning} (off): in a smoke test thinking was 2--3$\times$ slower with no accuracy gain \\
 Temperature / max output tokens & \res{qwen/meta/temperature} / \res{qwen/meta/maxtokens} \\
 Runs (E1) & \res{qwen/meta/runs}, with distinct \code{run\_id}s (0, 1, 2) \\
 Max revisions & \res{qwen/meta/maxrev} \\
 Prompt version & \res{qwen/meta/prompt} \\
 Planted experiment (E2) & seed \res{qwenpl/meta/seed}, at most \res{qwenpl/meta/perrecord} trials per record, first passes of run \res{qwenpl/meta/runid} \\
-Pre-label model (VN labels only) & \code{gemma4-12b-32k} (Ollama), never used for evaluation \\
+Pre-label model (VN labels only) & \code{gemma4-12b-32k} (Ollama), also the comparison model of Section~\ref{sec:models} \\
 Hardware & MacBook Pro (Apple M2 Pro, 32\,GB unified memory), Ollama 0.40.25 \\
 \bottomrule
 \end{tabularx}}
 \end{table}
 
 The plan named Gemini Flash as the model for the formal benchmark and a local model as an
-optional development tool. No Gemini key was available during the project, so all results
-reported here use the local model, which sends no document to a cloud service. The code
-switches to a cloud model by configuration alone; that run is left as future work.
+optional development tool. Gemini is a paid service outside the project's budget, so all results
+reported here use open models that run locally, which also means that no document is sent to a cloud
+service. Unless the text names another model, the results are those of \code{\res{qwen/meta/model}};
+Section~\ref{sec:models} repeats both experiments with a second open model. The code switches to a
+cloud model by configuration alone.
 
 \section{Scoring and metrics}
 \label{sec:metrics}
@@ -391,7 +394,7 @@ repair rate of natural errors:
 \item \textbf{Guardrail barely exercised.} On CORD every revision was accepted, so the
   strict-decrease and no-nulling checks were never needed there (nor in E1 on CORD); they
   rejected \res{qwenpl/subset/vn/steps/rejected} revisions on the Vietnamese trials.
-\item Single run (first passes of run \res{qwenpl/meta/runid}), one model.
+\item Single run (first passes of run \res{qwenpl/meta/runid}).
 \end{itemize}
 What E2 does establish is that the mechanism works end to end: the violation messages are
 specific enough, the model re-reads the right field, and the targeted merge keeps the rest of
@@ -546,6 +549,67 @@ accurate (\res{qwenpl/subset/vn/gt/accuracysource} against
 the mechanism still works in most trials, but a second look at a hard image can settle on a
 different, consistent reading.
 
+\section{Comparison with a second open model}
+\label{sec:models}
+
+Does the finding depend on the model? Both experiments were repeated with a second open model that
+runs on the same laptop, \code{\res{gemma/meta/model}}, with the same documents, prompt, rules and
+settings and no tuning for it. Table~\ref{tab:models} puts the two side by side. The model
+named in the plan, Gemini Flash, is a paid cloud service outside the project's budget, so the comparison
+stays within open models that can be run at no cost.
+
+\begin{table}[htbp]
+\caption{Two open models on the same documents, prompt and rules. E1 covers three runs per document.
+In E2 each model starts from its own clean first readings, so the trials are not the same.}
+\label{tab:models}
+\resulttable{models}{Model comparison table.}
+\end{table}
+
+\textbf{How to read it.} CORD is the fair comparison: its labels come from the dataset's authors.
+On the Vietnamese subset \code{gemma4} wrote the first draft of the labels
+(Section~\ref{sec:vn-data}), which could only favor it. In the other direction, the prompt was
+developed with \code{qwen3.5}.
+
+\textbf{\code{qwen3.5} is more accurate and faster.} In the single pass its field accuracy is
+\res{qwen/cord/sp/fieldacc} against \res{gemma/cord/sp/fieldacc} on CORD and
+\res{qwen/vn/sp/fieldacc} against \res{gemma/vn/sp/fieldacc} on the Vietnamese subset, although
+\code{gemma4} is the larger model and had the advantage of the draft labels there. Critical fields on the
+Vietnamese subset were right in \res{qwen/vn/sp/critacc/full} and \res{gemma/vn/sp/critacc/full}.
+On the easy CORD receipts the two are level (\res{qwen/cordeasy/sp/fieldacc} and
+\res{gemma/cordeasy/sp/fieldacc}); the gap comes from the hard ones
+(\res{qwen/cordhard/sp/fieldacc} and \res{gemma/cordhard/sp/fieldacc}). On one Vietnamese document
+\code{gemma4} repeated blank lines until it reached the output limit, in every run, and returned no
+usable record; \code{qwen3.5} had no such failure. These results support the choice of
+\code{qwen3.5} for the workflow.
+
+\textbf{The main finding holds for both.} With \code{gemma4} too, the loop makes Vietnamese records
+more consistent (records that break a rule: \res{gemma/vn/sp/invalid/full} $\rightarrow$
+\res{gemma/vn/sc/invalid/full}) but not more correct (field accuracy
+\res{gemma/vn/delta/fieldacc}, against \res{qwen/vn/delta/fieldacc} with \code{qwen3.5}). All
+regressions of both models come from the same document, the invoice with prices per hundred pieces
+(Section~\ref{sec:e1-vn}): \code{qwen3.5} overwrote the line amounts, \code{gemma4} the quantities.
+That harm therefore comes from a rule that does not fit the document, not from one model.
+
+\textbf{Fewer broken rules do not mean a better reading.} \code{gemma4} breaks fewer rules than
+\code{qwen3.5} on the Vietnamese subset and is still less accurate: of its records that end valid,
+\res{gemma/vnerr/critwrongvalid/full} have a wrong critical field, against
+\res{qwen/vnerr/critwrongvalid/full} for \code{qwen3.5}. Two public CORD receipts show how this
+happens. On cord\_019 \code{gemma4} returned the items 43\,000 and 3\,000, a tax of 4\,600 and a total
+of 50\,600; the receipt prints 43\,636, 3\,000, 4\,664 and 51\,300. On cord\_024 it replaced every
+amount in a similar way. The returned numbers are rounder than the printed ones and add up exactly,
+so no rule fires. Arithmetic checks assume that a misread number will disagree with the others, and
+a model that produces a whole set of matching numbers defeats them.
+
+\textbf{Planted errors.} \code{gemma4} restored \res{gemmapl/subset/cord/repaired/full} of the
+planted values on CORD and \res{gemmapl/subset/vn/repaired/full} on the Vietnamese subset, so the
+correction mechanism is not specific to one model. All
+\res{gemmapl/subset/vn/consistentbutwrong/num} of its consistent-but-wrong results follow one
+pattern: a quantity was multiplied by ten, and the model changed the line amount to match instead of
+restoring the quantity. There are fewer CORD trials (\res{gemmapl/subset/cord/n} against
+\res{qwenpl/subset/cord/n}) because \code{gemma4} more often leaves the subtotal empty (10 of 30
+receipts against 2). Two receipts broke a rule on the first pass, and on seven more no rule applied,
+so no detectable error could be planted.
+
 \section{Qualitative case studies}
 
 The plan asked for four representative cases. Table~\ref{tab:cases} maps them to the cases
@@ -590,7 +654,7 @@ paid only by the records that break a rule:
 \item \textbf{Consistent is not correct.} Every regression came from a revision that satisfied
   a rule by overwriting printed values, and the one natural correction completed a record that
   is consistently wrong. In E2, one Vietnamese trial was made consistent around the planted
-  value. A rule-valid record should be read as ``nothing detectably wrong'', not as ``right''.
+  value. The second model behaved the same way (Section~\ref{sec:models}). A rule-valid record should be read as ``nothing detectably wrong'', not as ``right''.
 \end{itemize}
 The practical consequence for the workflow of Chapter~\ref{ch:dify} is that validation is a
 good \emph{routing} signal but not an approval signal on its own: it catches most arithmetic
@@ -615,8 +679,10 @@ and cheap to fix.
 \item \textbf{Selection of CORD.} The consistency filter removes receipts whose labels break a
   rule, which may also remove documents on which a model's reading would be inconsistent.
 \item \textbf{AI-assisted VN labels} (Section~\ref{sec:vn-data}), checked by one person.
-\item \textbf{One model}, run locally; the planned Gemini run was not done
-  (no API key), so nothing here shows how the findings carry over to a stronger model.
+\item \textbf{Two small open models}, run locally. The main finding holds for both
+  (Section~\ref{sec:models}), but nothing here shows how it carries over to a larger commercial
+  model. The prompt was developed with \code{qwen3.5}, and \code{gemma4} drafted the Vietnamese
+  labels, so neither side of that comparison is perfectly neutral.
 \item \textbf{Determinism.} Temperature 0 made scores identical across runs, so the three runs
   measure little variance; raw output still differed once.
 \item \textbf{Planted errors are synthetic} (Section~\ref{sec:e2}).

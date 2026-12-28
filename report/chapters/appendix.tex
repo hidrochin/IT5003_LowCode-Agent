@@ -15,6 +15,7 @@ uv run pytest                                 # unit tests, no model needed
 uv run python -m eval.evaluate                # E1: A/B benchmark, 3 runs, all subsets
 uv run python -m eval.evaluate --subset cord  # E1 on CORD only (seconds, from the cache)
 uv run python -m eval.planted --subset cord   # E2: planted-error experiment
+MODEL_NAME=gemma4-12b-32k uv run python -m eval.evaluate --subset cord  # second model
 uv run python -m eval.evaluate --report results/<dir>    # rebuild a summary, no calls
 uv run python report/make_tables.py [label=]results/<dir> ...  # tables for this report
 uv run python scripts/ops_simulate.py run --reset        # operations simulation (Dify)
@@ -73,7 +74,7 @@ decision, described where it matters in the report.
 \headrow \hdr{Plan} & \hdr{Implementation} & \hdr{Reason} \\
 \midrule
 \endhead
-Formal benchmark with Gemini Flash; local model optional for prototyping & All results with local \code{qwen3.5-9b-24k} & No API key was available; left as future work \\
+Formal benchmark with Gemini Flash; local model optional for prototyping & All results with local open models: \code{qwen3.5-9b-24k}, compared with \code{gemma4-12b-32k} & Gemini is a paid service outside the project's budget \\
 Rule~1: mandatory fields present & Only \code{total\_amount} mandatory & Many receipts print no number or date; flagging them would push the model to invent one \\
 Rule~5: subtotal $-$ discount $+$ service $+$ tax $=$ total & Also accepted without the tax term & Tax-inclusive receipts print VAT for information only \\
 Up to 2 correction iterations & Up to 2, but stop after a rejected revision & At temperature 0 the same prompt returns the same answer \\

@@ -86,7 +86,10 @@ Local `qwen3.5-9b`, three runs at temperature 0:
 | Vietnamese: field accuracy | 65.6% | 65.3% |
 | CORD: field accuracy | 94.0% | 94.0% (the loop never triggered) |
 
-- When one arithmetic error is planted on purpose, the loop repairs it in 97.4% of 115 trials.
+A second open model, `gemma4-12b`, was less accurate (89.2% on CORD, 55.3% on the Vietnamese set,
+single pass) but showed the same pattern: fewer broken rules, no gain in accuracy.
+
+- When one arithmetic error is planted on purpose, the loop (with `qwen3.5-9b`) repairs it in 97.4% of 115 trials.
 - In a simulation of 50 invoices, 82% passed without a person, but 38.6% of the records approved
   without a review had at least one wrong field.
 

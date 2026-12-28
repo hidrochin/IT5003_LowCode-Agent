@@ -59,6 +59,8 @@ OUT = REPORT_DIR / "generated"
 DEFAULT_DIRS = (
     "results/20261228-220908_qwen3.5-9b-24k",
     "results/20261228-220909_planted_qwen3.5-9b-24k",
+    "results/20261228-232138_gemma4-12b-32k",
+    "results/20261228-232139_planted_gemma4-12b-32k",
 )
 # The operations simulation and the assistant evaluation. If set to None, their keys stay undefined
 # (visible \pending boxes in the report).

@@ -236,6 +236,13 @@ Gemini run once a key exists (only public data goes to the cloud; never `inbox_o
 - **Drafted by Claude, for the user to check:** Ch. 9 (self-assessment), the division-of-work table in
   Ch. 3, the AI-use statement (App. E).
 
+- **Second model (user's decision, 28 Dec): `gemma4-12b-32k` compared with qwen** instead of Gemini (paid,
+  outside the budget). A/B `results/20261228-232138_gemma4-12b-32k/`, planted
+  `results/20261228-232139_planted_gemma4-12b-32k/` (clean commit 73d7e49; both in `DEFAULT_DIRS`). Single-pass field
+  accuracy: CORD 89.2% (qwen 94.0%), VN 55.3% (qwen 65.6%). Same finding: the loop lowers invalid records, not errors.
+  Planted: CORD 62/63, VN 21/25, 3 consistent-but-wrong. Caveats, stated in Ch. 6: gemma drafted the VN labels, the
+  prompt was developed with qwen, planted trials differ per model.
+
 ## Core principles
 
 - **Scope discipline.** One model for results (Gemini Flash free tier), one correction loop, one

@@ -16,7 +16,8 @@ document on average, while field accuracy changed by \res{qwen/vn/delta/fieldacc
 never ran and cost nothing. Planted arithmetic errors were repaired in
 \res{qwenpl/overall/repaired/full} trials, so the mechanism works; the limit is that most of the
 model's real errors break no rule. A wrong vendor name, invoice number or date stays invisible,
-and so does a document read entirely at the wrong number scale.
+and so does a document read entirely at the wrong number scale. A second open model gave the same
+picture (Section~\ref{sec:models}).
 
 \textbf{The workflow shows the same limit in operation.} In a simulation of \res{ops/invoices}
 invoices, \res{ops/all/straightthrough/full} were approved without any person, and
@@ -39,8 +40,9 @@ wrong field. Rules decide well \emph{where to send} a record. They do not prove 
 \item \textbf{Small dataset.} \res{qwen/all/records} documents instead of 55, of which
   \res{data/vn/lang/vi} are in Vietnamese. Labels were made with AI help and checked by one
   person.
-\item \textbf{One model.} All results come from one local 9-billion-parameter model at
-  temperature~0. The planned comparison with Gemini Flash was not run, as no API key was available.
+\item \textbf{Two small open models.} The main results come from one local 9-billion-parameter
+  model at temperature~0; a second, 12-billion-parameter model was less accurate but led to the same
+  finding (Section~\ref{sec:models}). Gemini Flash, named in the plan, was outside the budget.
 \item \textbf{The planted-error test is a best case}: clear images and one synthetic error at a
   time (Section~\ref{sec:e2}).
 \item \textbf{A proof of concept, not a product.} The API has no authentication, the records
