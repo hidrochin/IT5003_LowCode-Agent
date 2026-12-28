@@ -61,8 +61,8 @@ uv run python scripts/assistant_eval.py run --seed  # chat assistant test cases
 | Path | Contents |
 |---|---|
 | `src/` | schema, prompts, LLM client and cache, validator, agent loop, business checks, API, dashboard |
-| `eval/` | normalization, metrics, A/B benchmark, planted-error experiment |
-| `scripts/` | dataset builders, operations simulation, assistant evaluation |
+| `eval/` | normalization, metrics, A/B benchmark, planted-error experiment, code shared by both (`common.py`) |
+| `scripts/` | dataset builders, operations simulation, assistant evaluation, shared Dify client |
 | `dify/` | workflow and assistant definitions to import into Dify, synthetic sample invoices |
 | `data/` | 30 CORD-v2 receipts and their labels, plus the response cache |
 | `docs/` | labeling guide, Dify setup, dashboard, assistant, simulation |

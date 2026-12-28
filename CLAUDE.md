@@ -242,6 +242,11 @@ Gemini run once a key exists (only public data goes to the cloud; never `inbox_o
   accuracy: CORD 89.2% (qwen 94.0%), VN 55.3% (qwen 65.6%). Same finding: the loop lowers invalid records, not errors.
   Planted: CORD 62/63, VN 21/25, 3 consistent-but-wrong. Caveats, stated in Ch. 6: gemma drafted the VN labels, the
   prompt was developed with qwen, planted trials differ per model.
+- **Refactor done (28 Dec), results unchanged:** `eval/common.py` (shared by both benchmarks), `scripts/dify.py`
+  (Dify client, temporary API keys), `report/tables/` (one module per result type; `make_tables.py` keeps the
+  `DEFAULT_*` dirs), `changed_fields` in `src/schema.py`, `one_payload` in `src/deps.py`, ruff
+  (`uv run ruff check .`) and `.github/workflows/tests.yml`. 449 tests. Checked live through Dify.
+- Commit messages: no attribution lines (the user's global rule).
 
 ## Core principles
 
@@ -310,6 +315,7 @@ eval/
   normalize.py          # per-field normalization
   metrics.py            # accuracy, critical-field, correction-success, regression, invalid, cost
   evaluate.py           # A/B benchmark CLI, one command
+  common.py             # shared by evaluate.py and planted.py
 tests/                  # pytest: validator, agent loop (fake LLM), normalization, metrics
 report/                 # internship report (LaTeX): report.tex, chapters/, refs.bib, make_tables.py,
                         #   generated/ (tables + \res values from results/*/summary.json)
