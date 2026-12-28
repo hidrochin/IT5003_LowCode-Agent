@@ -20,8 +20,22 @@ data = [
 ]
 dev = [
     "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# errors, unused code, import order, likely bugs, outdated syntax
+select = ["E", "F", "I", "B", "UP"]
+# long lines are left to judgement; zip() lengths are checked where it matters
+ignore = ["E501", "B905", "UP047"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["B008"]

@@ -9,7 +9,7 @@ Every answer carries `today`, so the model can resolve "this month" without know
 """
 
 from collections import Counter, defaultdict
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Path, Query
@@ -68,7 +68,7 @@ def _row(r: StoredRecord) -> RecordRow:
 
 def _hours_since(ts: str, now: datetime) -> float:
     dt = datetime.fromisoformat(ts)
-    dt = dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    dt = dt if dt.tzinfo else dt.replace(tzinfo=UTC)
     return round((now - dt).total_seconds() / 3600, 1)
 
 
@@ -339,7 +339,7 @@ def queue_overview(
     limit: Annotated[int, Query(ge=1, le=50, description="Items per queue (default 5)")] = 5,
 ) -> QueueOut:
     records = store.list()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     counts = Counter(r.status for r in records)
 
     def waiting(status: str) -> list[WaitingItem]:

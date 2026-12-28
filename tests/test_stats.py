@@ -1,6 +1,6 @@
 """Tests for the operational statistics (src/stats.py) and GET /stats."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi.testclient import TestClient
 
@@ -9,7 +9,7 @@ from src.business import BusinessFlag
 from src.records import RecordStore, ReviewLogEntry, StoredRecord
 from src.schema import InvoiceData, RuleViolation
 
-NOW = datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 23, 12, 0, tzinfo=UTC)
 
 
 def rec(id, status="auto_approved", created="2026-12-23T10:00:00+00:00", vendor="A",

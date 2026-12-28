@@ -21,7 +21,8 @@ import zlib
 
 import pytest
 
-from eval import common, evaluate as ev
+from eval import common
+from eval import evaluate as ev
 from eval.evaluate import (
     RecordResult,
     execute,

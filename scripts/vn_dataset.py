@@ -60,7 +60,7 @@ import re
 import sys
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -269,7 +269,7 @@ def cmd_import(paths: Paths, inbox: Path | None = None) -> int:
             "sha256": sha,
             "id": rid,
             "image": _rel(dest, paths.data),
-            "imported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "imported_at": datetime.now(UTC).isoformat(timespec="seconds"),
         }
         entries.append(entry)
         by_sha[sha] = entry

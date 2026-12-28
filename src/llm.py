@@ -18,7 +18,7 @@ import os
 import re
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -356,5 +356,5 @@ class LLMClient:
             "completion_tokens": (getattr(usage, "completion_tokens", None) or 0) if usage else 0,
             "latency_s": round(latency, 3),
             "model": getattr(response, "model", None) or self.config.model,
-            "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "created": datetime.now(UTC).isoformat(timespec="seconds"),
         }

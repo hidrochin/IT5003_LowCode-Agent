@@ -1,0 +1,26 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run pytest -q
+      # the CORD part of the benchmark, from the responses stored in the repository
+      - run: uv run python -m eval.evaluate --subset cord
+        env:
+          BASE_URL: http://localhost:11434/v1
+          API_KEY: unused
+          MODEL_NAME: qwen3.5-9b-24k
+          REASONING_EFFORT: none

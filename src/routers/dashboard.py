@@ -7,7 +7,7 @@ Kept out of the OpenAPI schema so Dify's Custom Tool import does not offer it as
 """
 
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from html import escape
 from typing import Annotated
 
@@ -159,7 +159,7 @@ def _recent_table(records: list[StoredRecord]) -> str:
 
 
 def render(records: list[StoredRecord], refresh: int = 30, now: datetime | None = None) -> str:
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     s = stats.compute(records, now=now)
     generated = now.strftime("%Y-%m-%d %H:%M UTC")
     meta_refresh = f'<meta http-equiv="refresh" content="{refresh}">' if refresh > 0 else ""

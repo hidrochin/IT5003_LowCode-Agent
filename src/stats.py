@@ -14,7 +14,7 @@ Definitions:
 """
 
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from pydantic import BaseModel, Field
 
@@ -59,7 +59,7 @@ class Stats(BaseModel):
 
 def _parse(ts: str) -> datetime:
     dt = datetime.fromisoformat(ts)
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
 def queue(records: list[StoredRecord], status: str, now: datetime) -> QueueStats:
@@ -133,7 +133,7 @@ def spend(records: list[StoredRecord], by: str, top: int | None = None) -> list[
 
 
 def compute(records: list[StoredRecord], now: datetime | None = None) -> Stats:
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     total = len(records)
     by_status = Counter(r.status for r in records)
     return Stats(

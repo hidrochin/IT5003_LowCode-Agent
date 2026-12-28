@@ -1,7 +1,7 @@
 """Tests for the operations dashboard (src/routers/dashboard.py): GET /dashboard on a temporary
 records store seeded with every status, business flags and review-log corrections."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -117,6 +117,6 @@ def test_age_and_money_formatting():
 
 
 def test_render_is_pure():
-    now = datetime(2026, 12, 23, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 23, tzinfo=UTC)
     html = dashboard.render([], refresh=0, now=now)
     assert "2026-12-23 00:00 UTC" in html
