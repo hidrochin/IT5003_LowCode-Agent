@@ -257,9 +257,10 @@ Gemini run once a key exists (only public data goes to the cloud; never `inbox_o
   method and of a stated threat to validity.
 - **Timeline facts:** first proposal 11 Oct (`internship_project_plan.tex`), fast-track plan 15 Dec, first commit
   16 Dec. The dates in Table 3.1 are real; don't move them.
-- **Open questions for the user:** other work between 25 Sep and 15 Dec to add to Ch. 3 (never invent it);
-  whether to push. Local commits are not on GitHub yet (`git log origin/main..HEAD`); the push includes
-  `.github/workflows/`, which may need a token with workflow permission, and the workflow has never run on GitHub.
+- **Open question for the user:** other work between 25 Sep and 15 Dec to add to Ch. 3 (never invent it), and
+  whether Ch. 3.1 ("this project was the whole of the internship work") is right for the full period.
+- **Pushed to GitHub on 28 Dec** at the user's request; the first run of `.github/workflows/tests.yml` passed.
+  Ask before the next push.
 
 ## Core principles
 
