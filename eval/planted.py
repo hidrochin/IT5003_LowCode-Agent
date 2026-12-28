@@ -31,7 +31,6 @@ target's plant or skip reason, the chosen targets), trials.jsonl (one line per t
 from __future__ import annotations
 
 import argparse
-import json
 import random
 import re
 import statistics
@@ -44,21 +43,25 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from eval.dataset import cache_dir_for, load_ground_truth
-from eval.evaluate import (
-    RESULTS_DIR,
+from eval.common import (
     Loader,
     Log,
-    _now,
-    _num,
-    _slug,
-    _table,
-    _write_json,
+    add_output_args,
+    add_selection_args,
+    append_jsonl,
     image_loader,
     make_config,
+    num,
+    read_run,
+    run_and_report,
     select_records,
+    slug,
     stderr_log,
+    table,
+    tracked_run,
+    write_summary_files,
 )
+from eval.dataset import cache_dir_for, load_ground_truth
 from eval.metrics import (
     Ratio,
     cost_summary,
@@ -528,9 +531,9 @@ def _outcome_rows(groups: Mapping[str, Mapping[str, Any]]) -> list[list[str]]:
             _pct(g["consistent_but_wrong"]),
             _pct(g["collateral"]),
             _pct(g["outcomes"]["unresolved"]),
-            _num(g["mean_revisions"], ".2f"),
-            _num(g["cost"]["mean_total_tokens"], ",.0f"),
-            _num(g["cost"]["mean_latency_s"], ".1f"),
+            num(g["mean_revisions"], ".2f"),
+            num(g["cost"]["mean_total_tokens"], ",.0f"),
+            num(g["cost"]["mean_latency_s"], ".1f"),
         ]
         for label, g in groups.items()
     ]
@@ -574,7 +577,7 @@ def render_markdown(summary: Mapping[str, Any]) -> str:
         "",
         "## Outcomes",
         "",
-        *_table(OUTCOME_HEADER, _outcome_rows({"**All trials**": overall})),
+        *table(OUTCOME_HEADER, _outcome_rows({"**All trials**": overall})),
         "",
     ]
     for title, key in (
@@ -587,7 +590,7 @@ def render_markdown(summary: Mapping[str, Any]) -> str:
             lines += [
                 f"### {title}",
                 "",
-                *_table(
+                *table(
                     OUTCOME_HEADER,
                     _outcome_rows({f"`{k}`": g for k, g in summary[key].items()}),
                 ),
@@ -605,7 +608,7 @@ def render_markdown(summary: Mapping[str, Any]) -> str:
         "table scores against the labels. Regression = keys right before the plant and wrong "
         "after the loop.",
         "",
-        *_table(
+        *table(
             ["Stage", "Field accuracy"],
             [
                 ["Before plant (clean first pass)", _pct(gt["accuracy_source"])],
@@ -618,7 +621,7 @@ def render_markdown(summary: Mapping[str, Any]) -> str:
         "",
         "## Plant coverage (zero tokens; every target tried on every clean record)",
         "",
-        *_table(
+        *table(
             ["Target", "Applicable", "Chosen", *(f"Skip: {r}" for r in SKIP_REASONS)],
             [
                 [f"`{t}`", str(x["applicable"]), str(x["chosen"])]
@@ -638,7 +641,7 @@ def render_markdown(summary: Mapping[str, Any]) -> str:
     if not summary["not_repaired"]:
         lines.append("_None._")
     else:
-        lines += _table(
+        lines += table(
             ["Record", "Target / mutation", "Path", "Original → planted → final", "Outcome",
              "Collateral", "Steps"],
             [
@@ -665,31 +668,20 @@ def _fmtn(x: Any) -> str:
 # ---------------------------------------------------------------- files
 
 
-def _read_jsonl(path: Path) -> list[dict]:
-    with path.open(encoding="utf-8") as f:
-        return [json.loads(line) for line in f if line.strip()]
 
 
 def write_summary(
     out_dir: Path, plans: Sequence[dict], trials: Sequence[dict], config: Mapping | None
 ) -> dict[str, Any]:
     summary = summarize(plans, trials, config)
-    _write_json(out_dir / "summary.json", summary)
-    (out_dir / "summary.md").write_text(render_markdown(summary), encoding="utf-8")
+    write_summary_files(out_dir, summary, render_markdown(summary))
     return summary
 
 
 def rebuild_report(out_dir: Path) -> dict[str, Any]:
     """Recompute summary.json / summary.md from plans.jsonl + trials.jsonl, no model calls."""
-    out_dir = Path(out_dir)
-    for name in ("plans.jsonl", "trials.jsonl"):
-        if not (out_dir / name).exists():
-            raise FileNotFoundError(f"{out_dir / name} not found")
-    config_path = out_dir / "config.json"
-    config = json.loads(config_path.read_text(encoding="utf-8")) if config_path.exists() else None
-    return write_summary(
-        out_dir, _read_jsonl(out_dir / "plans.jsonl"), _read_jsonl(out_dir / "trials.jsonl"), config
-    )
+    (plans, trials), config = read_run(Path(out_dir), ["plans.jsonl", "trials.jsonl"])
+    return write_summary(Path(out_dir), plans, trials, config)
 
 
 def execute(
@@ -701,13 +693,15 @@ def execute(
     log: Log | None = stderr_log,
 ) -> dict[str, Any]:
     """Run into `out_dir` (streamed jsonl); a partial summary is written if interrupted."""
-    out_dir.mkdir(parents=True, exist_ok=False)
-    config["started_at"], config["status"] = _now(), "running"
-    _write_json(out_dir / "config.json", config)
     plans: list[dict] = []
     trials: list[dict] = []
-    status = "interrupted"
+    summary: dict[str, Any] = {}
+
+    def finish() -> None:
+        summary.update(write_summary(out_dir, plans, trials, config))
+
     with (
+        tracked_run(out_dir, config, finish),
         (out_dir / "plans.jsonl").open("w", encoding="utf-8") as pf,
         (out_dir / "trials.jsonl").open("w", encoding="utf-8") as tf,
     ):
@@ -715,28 +709,21 @@ def execute(
         def sink(rows: list[dict], f) -> Callable[[dict], None]:
             def write(row: dict) -> None:
                 rows.append(row)
-                f.write(json.dumps(row, ensure_ascii=False) + "\n")
-                f.flush()
+                append_jsonl(f, row)
 
             return write
 
-        try:
-            run_planted(
-                records,
-                fns,
-                load,
-                seed=config["seed"],
-                per_record=config["per_record"],
-                run_id=config["run_id"],
-                on_plan=sink(plans, pf),
-                on_trial=sink(trials, tf),
-                log=log,
-            )
-            status = "complete"
-        finally:
-            config["finished_at"], config["status"] = _now(), status
-            _write_json(out_dir / "config.json", config)
-            summary = write_summary(out_dir, plans, trials, config)
+        run_planted(
+            records,
+            fns,
+            load,
+            seed=config["seed"],
+            per_record=config["per_record"],
+            run_id=config["run_id"],
+            on_plan=sink(plans, pf),
+            on_trial=sink(trials, tf),
+            log=log,
+        )
     return summary
 
 
@@ -753,9 +740,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         epilog="First passes come from the response cache when the benchmark has run (CORD: "
         "data/cache/, vn: data/local/cache/); revision calls are cached the same way.",
     )
-    p.add_argument("--subset", choices=["all", "vn", "cord"], default="all")
-    p.add_argument("--ids", nargs="+", metavar="ID", help="only these record ids")
-    p.add_argument("--limit", type=int, help="only the first N selected records")
+    add_selection_args(p)
     p.add_argument("--seed", type=int, default=0, help="planting seed (default 0)")
     p.add_argument(
         "--per-record",
@@ -766,11 +751,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p.add_argument(
         "--run-id", type=int, default=0, help="first-pass run_id to plant into (default 0)"
     )
-    p.add_argument("--max-revisions", type=int, default=2, help="revision cap (default 2)")
-    p.add_argument("--out", type=Path, default=RESULTS_DIR, help="parent results directory")
-    p.add_argument(
-        "--report", type=Path, metavar="DIR", help="rebuild summary in DIR, no model calls"
-    )
+    add_output_args(p)
     args = p.parse_args(argv)
     if args.limit is not None and args.limit < 1:
         p.error("--limit must be >= 1")
@@ -826,17 +807,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         "per_record": args.per_record,
         "run_id": args.run_id,
     }
-    out_dir = args.out / f"{datetime.now():%Y%m%d-%H%M%S}_planted_{_slug(llm.model)}"
+    out_dir = args.out / f"{datetime.now():%Y%m%d-%H%M%S}_planted_{slug(llm.model)}"
     print(
         f"{len(records)} records, ≤ {args.per_record} trials each → {out_dir}", file=sys.stderr
     )
-    try:
-        execute(out_dir, config, records, lambda gt: by_subset[gt.subset], image_loader())
-    except KeyboardInterrupt:
-        print(f"\nInterrupted; partial summary in {out_dir}.", file=sys.stderr)
-        return 130
-    print(f"Wrote {out_dir / 'summary.md'}")
-    return 0
+    return run_and_report(
+        out_dir,
+        lambda: execute(
+            out_dir, config, records, lambda gt: by_subset[gt.subset], image_loader()
+        ),
+    )
 
 
 if __name__ == "__main__":

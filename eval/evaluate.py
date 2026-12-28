@@ -17,11 +17,7 @@ data/cache/.
 from __future__ import annotations
 
 import argparse
-import hashlib
-import json
-import re
 import statistics
-import subprocess
 import sys
 import time
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
@@ -29,15 +25,26 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
 
-from eval.dataset import (
-    DATA_DIR,
-    cache_dir_for,
-    cord_gt_path,
-    load_ground_truth,  # noqa: F401  (re-exported: the one loader for both files)
-    vn_gt_path,
+from eval.common import (
+    Loader,
+    Log,
+    add_output_args,
+    add_selection_args,
+    append_jsonl,
+    image_loader,
+    make_config,
+    num,
+    read_run,
+    run_and_report,
+    select_records,
+    slug,
+    stderr_log,
+    table,
+    tracked_run,
+    write_summary_files,
 )
+from eval.dataset import cache_dir_for, load_ground_truth
 from eval.metrics import (
     COUNT_KEY,
     PairedChange,
@@ -56,7 +63,7 @@ from eval.metrics import (
     restrict,
     score_record,
 )
-from src.llm import PROJECT_ROOT, ExtractionError, LLMConfig, load_images
+from src.llm import ExtractionError, LLMConfig
 from src.schema import (
     LINE_ITEM_FIELDS,
     SCALAR_FIELDS,
@@ -64,8 +71,6 @@ from src.schema import (
     ExtractionResponse,
     GroundTruthRecord,
 )
-
-RESULTS_DIR = PROJECT_ROOT / "results"
 
 BASELINE, CORRECTED = "single_pass", "self_correct"
 MODE_ABBREV = {BASELINE: "sp", CORRECTED: "sc"}
@@ -77,13 +82,6 @@ FIELD_ORDER = (*SCALAR_FIELDS, *(f"line_items.{f}" for f in LINE_ITEM_FIELDS), C
 ModeFn = Callable[[list[bytes], int], ExtractionResponse]
 # Fixed modes, or a function giving the modes for a record (main() routes vn to a local cache).
 Modes = Mapping[str, ModeFn] | Callable[[GroundTruthRecord], Mapping[str, ModeFn]]
-Loader = Callable[[GroundTruthRecord], list[bytes]]
-Log = Callable[[str], None]
-
-
-def stderr_log(line: str) -> None:
-    # Looks up sys.stderr at call time so redirection (and pytest's capsys) sees the output.
-    print(line, file=sys.stderr, flush=True)
 
 
 # ---------------------------------------------------------------- per-record results
@@ -133,26 +131,6 @@ class RecordResult:
 
 
 # ---------------------------------------------------------------- dataset
-
-
-def select_records(
-    records: Sequence[GroundTruthRecord],
-    subset: str = "all",
-    ids: Sequence[str] | None = None,
-    limit: int | None = None,
-) -> list[GroundTruthRecord]:
-    """Filter by subset and ids (dataset order is kept), then keep the first `limit`."""
-    if ids:
-        missing = sorted(set(ids) - {r.id for r in records})
-        if missing:
-            raise ValueError(f"unknown record id(s): {', '.join(missing)}")
-    out = [r for r in records if subset in ("all", r.subset) and (not ids or r.id in ids)]
-    return out[:limit] if limit is not None else out
-
-
-def image_loader(data_dir: Path = DATA_DIR) -> Loader:
-    """Default loader: `src.llm.load_images(data_dir / gt.image)`."""
-    return lambda gt: load_images(data_dir / gt.image)
 
 
 # ---------------------------------------------------------------- running
@@ -504,18 +482,6 @@ def _ratio_cell(s: Mapping[str, Any]) -> str:
     return str(Ratio(s["numerator"], s["denominator"]))
 
 
-def _num(x: float | None, fmt: str) -> str:
-    return "—" if x is None else format(x, fmt)
-
-
-def _table(header: Sequence[str], rows: Iterable[Sequence[str]]) -> list[str]:
-    return [
-        "| " + " | ".join(header) + " |",
-        "|" + "|".join(["---"] + ["--:"] * (len(header) - 1)) + "|",
-        *("| " + " | ".join(row) + " |" for row in rows),
-    ]
-
-
 HEADLINE_RATES = (
     ("field_accuracy", "Field accuracy"),
     ("critical_field_accuracy", "Critical-field accuracy¹"),
@@ -559,12 +525,12 @@ def _headline(group: Mapping[str, Any], modes: Sequence[str]) -> list[str]:
                 stat = stat[key]
             rows.append([label, *(_pct_cell(stat) if m == CORRECTED else "—" for m in modes), "—"])
     for key, label, fmt in COST_ROWS:
-        row = [label, *(_num(ms[m]["cost"][key], fmt) for m in modes)]
+        row = [label, *(num(ms[m]["cost"][key], fmt) for m in modes)]
         if has_delta:
             x, y = a["cost"][key], b["cost"][key]
             row.append("—" if x is None or y is None else format(y - x, "+" + fmt))
         rows.append(row)
-    return _table(header, rows)
+    return table(header, rows)
 
 
 def _per_field(group: Mapping[str, Any], modes: Sequence[str]) -> list[str]:
@@ -584,13 +550,13 @@ def _per_field(group: Mapping[str, Any], modes: Sequence[str]) -> list[str]:
                 [_ratio_cell(pf["correction"]), _ratio_cell(pf["regression"])] if pf else ["—", "—"]
             )
         rows.append(row)
-    return _table(header, rows)
+    return table(header, rows)
 
 
 def _loop(group: Mapping[str, Any], mode: str) -> list[str]:
     loop = group["modes"][mode]["loop"]
     st = loop["steps"]
-    mean_it = _num(loop["mean_iterations"], ".2f")
+    mean_it = num(loop["mean_iterations"], ".2f")
     return [
         f"- Records that triggered a revision: {_pct_cell(loop['revision_triggered'])}",
         f"- Revision calls: {st['total']} — accepted {st['accepted']}, rejected {st['rejected']} "
@@ -683,101 +649,20 @@ def render_markdown(summary: Mapping[str, Any]) -> str:
 # ---------------------------------------------------------------- config and files
 
 
-def _sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def _git(*args: str) -> str | None:
-    try:
-        out = subprocess.run(
-            ["git", *args], cwd=PROJECT_ROOT, capture_output=True, text=True, timeout=10, check=True
-        )
-        return out.stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return None
-
-
-def base_url_host(url: str) -> str:
-    """Host[:port] only — never userinfo, path or query, where a key could hide."""
-    parts = urlsplit(url)
-    host = parts.hostname or ""
-    return f"{host}:{parts.port}" if parts.port else host
-
-
-def _now() -> str:
-    return datetime.now().astimezone().isoformat(timespec="seconds")
-
-
-def make_config(
-    llm: LLMConfig,
-    *,
-    records: Sequence[GroundTruthRecord],
-    runs: int,
-    max_revisions: int,
-    modes: Sequence[str],
-    subset: str = "all",
-    data_dir: Path = DATA_DIR,
-) -> dict[str, Any]:
-    """Run configuration for config.json. The API key is deliberately never copied.
-
-    Both ground-truth files are hashed; the vn hash is None when the local file is absent.
-    """
-    from src.prompts import PROMPT_VERSION
-
-    status = _git("status", "--porcelain")
-    return {
-        "model": llm.model,
-        "base_url_host": base_url_host(llm.base_url),
-        "reasoning_effort": llm.reasoning_effort,
-        "temperature": llm.temperature,
-        "max_tokens": llm.max_tokens,
-        "prompt_version": PROMPT_VERSION,
-        "git_commit": _git("rev-parse", "HEAD"),
-        "git_dirty": None if status is None else bool(status),
-        "ground_truth_sha256": _sha256_file(cord_gt_path(data_dir))
-        if cord_gt_path(data_dir).exists()
-        else None,
-        "ground_truth_vn_sha256": _sha256_file(vn_gt_path(data_dir))
-        if vn_gt_path(data_dir).exists()
-        else None,
-        "runs": runs,
-        "max_revisions": max_revisions,
-        "modes": list(modes),
-        "subset": subset,
-        "record_ids": [r.id for r in records],
-        "started_at": None,
-        "finished_at": None,
-        "status": None,
-    }
-
-
-def _write_json(path: Path, data: Any) -> None:
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-
-
-def read_records(path: Path) -> list[RecordResult]:
-    with path.open(encoding="utf-8") as f:
-        return [RecordResult.from_json(json.loads(line)) for line in f if line.strip()]
 
 
 def write_summary(
     out_dir: Path, results: Sequence[RecordResult], config: Mapping[str, Any] | None
 ) -> dict[str, Any]:
     summary = summarize(results, config)
-    _write_json(out_dir / "summary.json", summary)
-    (out_dir / "summary.md").write_text(render_markdown(summary), encoding="utf-8")
+    write_summary_files(out_dir, summary, render_markdown(summary))
     return summary
 
 
 def rebuild_report(out_dir: Path) -> dict[str, Any]:
     """Recompute summary.json / summary.md from records.jsonl (+ config.json), no model calls."""
-    out_dir = Path(out_dir)
-    records_path = out_dir / "records.jsonl"
-    if not records_path.exists():
-        raise FileNotFoundError(f"{records_path} not found")
-    config_path = out_dir / "config.json"
-    config = json.loads(config_path.read_text(encoding="utf-8")) if config_path.exists() else None
-    return write_summary(out_dir, read_records(records_path), config)
+    (rows,), config = read_run(Path(out_dir), ["records.jsonl"])
+    return write_summary(Path(out_dir), [RecordResult.from_json(r) for r in rows], config)
 
 
 def execute(
@@ -793,33 +678,26 @@ def execute(
 
     If the run is interrupted, the partial summary is still written (status "interrupted").
     """
-    out_dir.mkdir(parents=True, exist_ok=False)
-    config["started_at"], config["status"] = _now(), "running"
-    _write_json(out_dir / "config.json", config)
     results: list[RecordResult] = []
-    status = "interrupted"
-    with (out_dir / "records.jsonl").open("w", encoding="utf-8") as f:
+    summary: dict[str, Any] = {}
+
+    def finish() -> None:
+        summary.update(write_summary(out_dir, results, config))
+
+    with (
+        tracked_run(out_dir, config, finish),
+        (out_dir / "records.jsonl").open("w", encoding="utf-8") as f,
+    ):
 
         def sink(r: RecordResult) -> None:
             results.append(r)
-            f.write(json.dumps(r.to_json(), ensure_ascii=False) + "\n")
-            f.flush()
+            append_jsonl(f, r.to_json())
 
-        try:
-            run_benchmark(records, modes, runs, load, on_result=sink, log=log)
-            status = "complete"
-        finally:
-            config["finished_at"], config["status"] = _now(), status
-            _write_json(out_dir / "config.json", config)
-            summary = write_summary(out_dir, results, config)
+        run_benchmark(records, modes, runs, load, on_result=sink, log=log)
     return summary
 
 
 # ---------------------------------------------------------------- CLI
-
-
-def _slug(s: str) -> str:
-    return re.sub(r"[^A-Za-z0-9._-]+", "-", s).strip("-") or "model"
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -835,21 +713,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "(with their recorded tokens and latency) and only pays for the rest.",
     )
     p.add_argument("--runs", type=int, default=3, help="runs per record, run_id 0..N-1 (default 3)")
-    p.add_argument("--subset", choices=["all", "vn", "cord"], default="all")
-    p.add_argument(
-        "--ids", nargs="+", metavar="ID", help="only these record ids, e.g. cord_001 vn_003"
-    )
-    p.add_argument("--limit", type=int, help="only the first N selected records")
-    p.add_argument(
-        "--max-revisions", type=int, default=2, help="self_correct revision cap (default 2)"
-    )
-    p.add_argument("--out", type=Path, default=RESULTS_DIR, help="parent results directory")
-    p.add_argument(
-        "--report",
-        type=Path,
-        metavar="DIR",
-        help="rebuild summary.json/summary.md in DIR from records.jsonl, no model calls",
-    )
+    add_selection_args(p)
+    add_output_args(p)
     args = p.parse_args(argv)
     if args.runs < 1:
         p.error("--runs must be >= 1")
@@ -899,23 +764,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         modes=list(modes),
         subset=args.subset,
     )
-    out_dir = args.out / f"{datetime.now():%Y%m%d-%H%M%S}_{_slug(llm.model)}"
+    out_dir = args.out / f"{datetime.now():%Y%m%d-%H%M%S}_{slug(llm.model)}"
     print(
         f"{len(records)} records × {args.runs} runs × {len(modes)} modes → {out_dir}",
         file=sys.stderr,
     )
-    try:
-        execute(
+    return run_and_report(
+        out_dir,
+        lambda: execute(
             out_dir, config, records, lambda gt: by_subset[gt.subset], args.runs, image_loader()
-        )
-    except KeyboardInterrupt:
-        print(
-            f"\nInterrupted; partial summary in {out_dir}. Re-running replays cached calls.",
-            file=sys.stderr,
-        )
-        return 130
-    print(f"Wrote {out_dir / 'summary.md'}")
-    return 0
+        ),
+    )
 
 
 if __name__ == "__main__":

@@ -21,7 +21,7 @@ import zlib
 
 import pytest
 
-from eval import evaluate as ev
+from eval import common, evaluate as ev
 from eval.evaluate import (
     RecordResult,
     execute,
@@ -459,7 +459,7 @@ def test_config_never_contains_the_key(tmp_path):
 
 
 def test_base_url_host_keeps_port():
-    assert ev.base_url_host("http://localhost:11434/v1") == "localhost:11434"
+    assert common.base_url_host("http://localhost:11434/v1") == "localhost:11434"
 
 
 def test_report_round_trip(tmp_path):
