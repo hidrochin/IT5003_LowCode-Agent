@@ -24,6 +24,7 @@ Writes report/generated/ (wiped first, so stale tables never survive):
   <label>_coverage.tex, <label>_notrepaired.tex                                  (planted)
 - <label>_overview.tex, <label>_paths.tex, <label>_scenarios.tex, <label>_escaped.tex  (ops)
 - <label>_cases.tex                                                              (assistant)
+- models.tex             the models side by side, when there is more than one A/B run
 - data_cord_exclusions.tex  from data/cord_provenance.json (tracked, CORD only)
 - sources.tex            which result directories, commits and models produced the tables
 
@@ -427,6 +428,48 @@ def define_vn_errors(defs: Defs, label: str, records: Path) -> None:
     define(defs, f"{base}/records", str(len({r['id'] for r in rows})))
     define(defs, f"{base}/totalwrongrecords", str(len({r['id'] for r in total_wrong})))
     define(defs, f"{base}/totalscalerecords", str(len({r['id'] for r in scale})))
+
+
+# rows of the model comparison: (title, key suffix) or a sub-heading
+COMPARISON = (
+    ("E1: natural A/B benchmark", None),
+    ("Field accuracy, single pass", "{ab}/sp/fieldacc"),
+    ("Field accuracy, self-correct", "{ab}/sc/fieldacc"),
+    ("Total amount, single pass", "{ab}/sp/field/total_amount"),
+    ("Line-item count, single pass", "{ab}/sp/countacc"),
+    ("Breaks a rule, single pass", "{ab}/sp/invalid"),
+    ("Breaks a rule, self-correct", "{ab}/sc/invalid"),
+    ("Records that triggered a revision", "{ab}/sc/loop/triggered"),
+    ("Wrong values corrected", "{ab}/paired/correction/frac"),
+    ("Right values broken", "{ab}/paired/regression/frac"),
+    ("Seconds / record, single pass", "{ab}/sp/latency"),
+    ("Seconds / record, self-correct", "{ab}/sc/latency"),
+    ("E2: planted errors", None),
+    ("Planted value restored", "{pl}/repaired/frac"),
+    ("Consistent but wrong", "{pl}/consistentbutwrong/frac"),
+)
+
+
+def model_comparison(models: Sequence[tuple[str, str]], defs: Mapping[str, str]) -> str:
+    """Models side by side on each subset. `models` holds (label, model name) of the A/B runs; the
+    planted run of a model is the one labelled `<label>pl`. A missing number shows as a dash."""
+    columns = [(s, label) for s in ("cord", "vn") for label, _ in models]
+    names = dict(models)
+    head = ["Measure"] + [
+        f"{'CORD' if s == 'cord' else 'Vietn.'} {tex(re.split(r'[-:]', names[label])[0])}"
+        for s, label in columns
+    ]
+    rows = []
+    for title, key in COMPARISON:
+        if key is None:
+            rule = r"\midrule " if rows else ""
+            rows.append([rf"{rule}\multicolumn{{{len(head)}}}{{@{{}}l}}{{\emph{{{title}}}}}"])
+            continue
+        rows.append([title] + [
+            defs.get(key.format(ab=f"{label}/{s}", pl=f"{label}pl/subset/{s}"), "---")
+            for s, label in columns
+        ])  # fmt: skip
+    return tabularx("L" + " r" * len(columns), head, rows, size=r"\footnotesize")
 
 
 # ---------------------------------------------------------------- planted errors
@@ -1066,6 +1109,10 @@ def main(argv: Sequence[str]) -> int:
         started = meta.get("started_at") or meta.get("started") or summary.get("created")
         sources.append((label, kind, rel(run_dir), {**meta, "started_at": started}))
         print(f"{label}: {kind} <- {rel(run_dir)}")
+    models = [(label, summary["meta"]["model"]) for label, (kind, _, summary) in runs.items()
+              if kind == "A/B"]  # fmt: skip
+    if len(models) > 1:
+        write("models", model_comparison(models, defs), [s[2] for s in sources])
     cord_provenance(defs)
     vn_composition(defs)
 

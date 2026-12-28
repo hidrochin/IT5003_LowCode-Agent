@@ -222,3 +222,16 @@ def test_default_dirs(monkeypatch):
     assert mt.default_args() == list(mt.DEFAULT_DIRS)
     monkeypatch.setattr(mt, "DEFAULT_OPS_DIR", "results/x_ops")
     assert mt.default_args() == [*mt.DEFAULT_DIRS, "results/x_ops"]
+
+
+def test_model_comparison_puts_models_side_by_side_per_subset():
+    defs = {
+        "qwen/cord/sp/fieldacc": r"94.0\%", "gemma/cord/sp/fieldacc": r"90.0\%",
+        "qwen/vn/sp/fieldacc": r"65.6\%", "gemma/vn/sp/fieldacc": r"60.0\%",
+        "qwenpl/subset/cord/repaired/frac": "90/90", "gemmapl/subset/cord/repaired/frac": "80/88",
+    }  # fmt: skip
+    out = mt.model_comparison([("qwen", "qwen3.5-9b-24k"), ("gemma", "gemma4-12b-32k")], defs)
+    assert (r"\hdr{Measure} & \hdr{CORD qwen3.5} & \hdr{CORD gemma4} & \hdr{Vietn. qwen3.5}"
+            r" & \hdr{Vietn. gemma4}") in out  # fmt: skip
+    assert r"Field accuracy, single pass & 94.0\% & 90.0\% & 65.6\% & 60.0\% \\" in out
+    assert r"Planted value restored & 90/90 & 80/88 & --- & --- \\" in out  # no vn planted run
