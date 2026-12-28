@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"NAST GOR SFD TLR\",\n      \"quantity\": 1,\n      \"unit_price\": 35000,\n      \"amount\": 35000\n    },\n    {\n      \"description\": \"ES TEH TAWAR\",\n      \"quantity\": 1,\n      \"unit_price\": 3000,\n      \"amount\": 3000\n    }\n  ],\n  \"subtotal\": null,\n  \"discount_amount\": 0,\n  \"service_charge\": 0,\n  \"tax_amount\": null,\n  \"total_amount\": 38000\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1150,
+ "completion_tokens": 193,
+ "latency_s": 7.834,
+ "model": "gemma4-12b-32k",
+ "created": "2026-12-28T15:54:27+00:00"
+}

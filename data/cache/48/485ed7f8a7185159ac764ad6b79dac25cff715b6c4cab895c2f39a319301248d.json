@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": \"Ayam Bakar\",\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"Ayam Chick Sambal Matah\",\n      \"quantity\": 1,\n      \"unit_price\": null,\n      \"amount\": 75000\n    },\n    {\n      \"description\": \"Jamur Goreng\",\n      \"quantity\": 2,\n      \"unit_price\": null,\n      \"amount\": 10000\n    }\n  ],\n  \"subtotal\": 85000,\n  \"discount_amount\": 0,\n  \"service_charge\": 0,\n  \"tax_amount\": 8500,\n  \"total_amount\": 93500\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 738,
+ "completion_tokens": 197,
+ "latency_s": 6.448,
+ "model": "gemma4-12b-32k",
+ "created": "2026-12-28T15:37:32+00:00"
+}

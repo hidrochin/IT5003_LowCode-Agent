@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"J.STB PROMO\",\n      \"quantity\": null,\n      \"unit_price\": null,\n      \"amount\": 17500\n    },\n    {\n      \"description\": \"Y.B.BAT\",\n      \"quantity\": null,\n      \"unit_price\": null,\n      \"amount\": 46000\n    },\n    {\n      \"description\": \"Y.BASO PROM\",\n      \"quantity\": null,\n      \"unit_price\": null,\n      \"amount\": 27500\n    }\n  ],\n  \"subtotal\": null,\n  \"discount_amount\": 0,\n  \"service_charge\": 0,\n  \"tax_amount\": null,\n  \"total_amount\": 91000\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1150,
+ "completion_tokens": 227,
+ "latency_s": 5.714,
+ "model": "gemma4-12b-32k",
+ "created": "2026-12-28T15:43:27+00:00"
+}

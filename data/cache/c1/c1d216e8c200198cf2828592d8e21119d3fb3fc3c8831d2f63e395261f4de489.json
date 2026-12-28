@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"cashew nuts chkn\",\n      \"quantity\": 1,\n      \"unit_price\": 64000,\n      \"amount\": 64000\n    },\n    {\n      \"description\": \"garlic pepper beef\",\n      \"quantity\": 1,\n      \"unit_price\": 79000,\n      \"amount\": 79000\n    },\n    {\n      \"description\": \"red curry beef\",\n      \"quantity\": 1,\n      \"unit_price\": 69000,\n      \"amount\": 69000\n    },\n    {\n      \"description\": \"phad thai\",\n      \"quantity\": 1,\n      \"unit_price\": 64000,\n      \"amount\": 64000\n    },\n    {\n      \"description\": \"steamed rice\",\n      \"quantity\": 4,\n      \"unit_price\": null,\n      \"amount\": 47000\n    }\n  ],\n  \"subtotal\": 323000,\n  \"discount_amount\": 0,\n  \"service_charge\": 17000,\n  \"tax_amount\": 34300,\n  \"total_amount\": 374300\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1142,
+ "completion_tokens": 350,
+ "latency_s": 10.916,
+ "model": "gemma4-12b-32k",
+ "created": "2026-12-28T15:47:17+00:00"
+}

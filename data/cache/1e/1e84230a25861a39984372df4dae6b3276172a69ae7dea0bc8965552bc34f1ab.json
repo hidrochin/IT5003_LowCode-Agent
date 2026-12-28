@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": \"A FUNG\",\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"BASIC KOPI\",\n      \"quantity\": 1.0,\n      \"unit_price\": 43000.0,\n      \"amount\": 43000.0\n    },\n    {\n      \"description\": \"MINERAL GLASS\",\n      \"quantity\": 1.0,\n      \"unit_price\": 3000.0,\n      \"amount\": 3000.0\n    }\n  ],\n  \"subtotal\": 46000.0,\n  \"discount_amount\": 0.0,\n  \"service_charge\": 0.0,\n  \"tax_amount\": 4600.0,\n  \"total_amount\": 50600.0\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1081,
+ "completion_tokens": 221,
+ "latency_s": 10.567,
+ "model": "gemma4-12b-32k",
+ "created": "2026-12-28T16:09:37+00:00"
+}

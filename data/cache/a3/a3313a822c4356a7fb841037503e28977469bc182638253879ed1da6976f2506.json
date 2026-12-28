@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"RedVelvet Cheese Slc\",\n      \"quantity\": 1,\n      \"unit_price\": 30000,\n      \"amount\": 30000\n    },\n    {\n      \"description\": \"Chicken Baked Rice\",\n      \"quantity\": 1,\n      \"unit_price\": 35000,\n      \"amount\": 35000\n    },\n    {\n      \"description\": \"Fish n Chips\",\n      \"quantity\": 1,\n      \"unit_price\": 65000,\n      \"amount\": 65000\n    },\n    {\n      \"description\": \"Mushroom Soup\",\n      \"quantity\": 1,\n      \"unit_price\": 35000,\n      \"amount\": 35000\n    },\n    {\n      \"description\": \"Chamomile\",\n      \"quantity\": 1,\n      \"unit_price\": 25000,\n      \"amount\": 25000\n    },\n    {\n      \"description\": \"Iced Tea\",\n      \"quantity\": 1,\n      \"unit_price\": 20000,\n      \"amount\": 20000\n    }\n  ],\n  \"subtotal\": 230000,\n  \"discount_amount\": 0,\n  \"service_charge\": 17850,\n  \"tax_amount\": 25585,\n  \"total_amount\": 281435\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1710,
+ "completion_tokens": 403,
+ "latency_s": 14.755,
+ "model": "gemma4-12b-32k",
+ "created": "2026-12-28T15:35:26+00:00"
+}

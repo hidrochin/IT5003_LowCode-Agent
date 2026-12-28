@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": \"A FUNG\",\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"BASIC KAW\",\n      \"quantity\": 1,\n      \"unit_price\": 43000,\n      \"amount\": 43000\n    },\n    {\n      \"description\": \"MINERAL GLASS\",\n      \"quantity\": 1,\n      \"unit_price\": 3000,\n      \"amount\": 3000\n    }\n  ],\n  \"subtotal\": 46000,\n  \"discount_amount\": 0,\n  \"service_charge\": 0,\n  \"tax_amount\": 4600,\n  \"total_amount\": 50600\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1142,
+ "completion_tokens": 199,
+ "latency_s": 8.468,
+ "model": "gemma4-12b-32k",
+ "created": "2026-12-28T15:45:45+00:00"
+}

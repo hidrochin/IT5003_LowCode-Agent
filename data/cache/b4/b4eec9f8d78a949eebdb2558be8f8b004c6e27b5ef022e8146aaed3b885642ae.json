@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"EGG TART\",\n      \"quantity\": 1,\n      \"unit_price\": null,\n      \"amount\": 13000\n    },\n    {\n      \"description\": \"CHOCO CUSTARD PASTRY\",\n      \"quantity\": 2,\n      \"unit_price\": null,\n      \"amount\": 24000\n    },\n    {\n      \"description\": \"REDBEAN BREAD\",\n      \"quantity\": 1,\n      \"unit_price\": null,\n      \"amount\": 9000\n    }\n  ],\n  \"subtotal\": null,\n  \"discount_amount\": 0,\n  \"service_charge\": 0,\n  \"tax_amount\": null,\n  \"total_amount\": 46000\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1142,
+ "completion_tokens": 229,
+ "latency_s": 8.271,
+ "model": "gemma4-12b-32k",
+ "created": "2026-12-28T15:33:08+00:00"
+}

@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": \"Paris Les Jours\",\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"TWIST STRAWBERRY DONUT\",\n      \"quantity\": 1,\n      \"unit_price\": null,\n      \"amount\": 10000\n    },\n    {\n      \"description\": \"TLJ CROQUETTE\",\n      \"quantity\": 1,\n      \"unit_price\": null,\n      \"amount\": 17000\n    },\n    {\n      \"description\": \"POTATO PEPPER BAGEL\",\n      \"quantity\": 1,\n      \"unit_price\": null,\n      \"amount\": 16000\n    }\n  ],\n  \"subtotal\": null,\n  \"discount_amount\": 0,\n  \"service_charge\": 0,\n  \"tax_amount\": null,\n  \"total_amount\": 43000\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1142,
+ "completion_tokens": 237,
+ "latency_s": 8.285,
+ "model": "gemma4-12b-32k",
+ "created": "2026-12-28T15:44:40+00:00"
+}

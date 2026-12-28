@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": \"XXI café\",\n  \"invoice_number\": null,\n  \"invoice_date\": \"2023-07-21\",\n  \"line_items\": [\n    {\n      \"description\": \"Lemon Tea (L)\",\n      \"quantity\": 1,\n      \"unit_price\": 25000,\n      \"amount\": 25000\n    },\n    {\n      \"description\": \"Caramel Small\",\n      \"quantity\": 1,\n      \"unit_price\": 38000,\n      \"amount\": 38000\n    }\n  ],\n  \"subtotal\": null,\n  \"discount_amount\": 0,\n  \"service_charge\": 0,\n  \"tax_amount\": null,\n  \"total_amount\": 63000\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 870,
+ "completion_tokens": 203,
+ "latency_s": 6.385,
+ "model": "gemma4-12b-32k",
+ "created": "2026-12-28T15:33:25+00:00"
+}

@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": \"삼진어묵\",\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"Goblin's Mace\",\n      \"quantity\": 1.0,\n      \"unit_price\": 25000.0,\n      \"amount\": 25000.0\n    },\n    {\n      \"description\": \"Mozarella Hot Dog\",\n      \"quantity\": 2.0,\n      \"unit_price\": 19000.0,\n      \"amount\": 38000.0\n    },\n    {\n      \"description\": \"Chili Pepper Croquette\",\n      \"quantity\": 1.0,\n      \"unit_price\": 14000.0,\n      \"amount\": 14000.0\n    },\n    {\n      \"description\": \"Cheese Croquette\",\n      \"quantity\": 1.0,\n      \"unit_price\": 14000.0,\n      \"amount\": 14000.0\n    },\n    {\n      \"description\": \"Plastik Amook\",\n      \"quantity\": 1.0,\n      \"unit_price\": 0.0,\n      \"amount\": 0.0\n    },\n    {\n      \"description\": \"Plastik Putih Take Away\",\n      \"quantity\": 1.0,\n      \"unit_price\": 0.0,\n      \"amount\": 0.0\n    }\n  ],\n  \"subtotal\": 91000.0,\n  \"discount_amount\": 0.0,\n  \"service_charge\": 0.0,\n  \"tax_amount\": null,\n  \"total_amount\": 91000.0\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1302,
+ "completion_tokens": 433,
+ "latency_s": 15.711,
+ "model": "gemma4-12b-32k",
+ "created": "2026-12-28T16:10:55+00:00"
+}

@@ -1,0 +1,9 @@
+{
+ "content": "{\n  \"vendor_name\": null,\n  \"invoice_number\": null,\n  \"invoice_date\": null,\n  \"line_items\": [\n    {\n      \"description\": \"PKT AYAM\",\n      \"quantity\": null,\n      \"unit_price\": null,\n      \"amount\": 33000\n    },\n    {\n      \"description\": \"GULAI OTAK\",\n      \"quantity\": null,\n      \"unit_price\": null,\n      \"amount\": 23000\n    }\n  ],\n  \"subtotal\": 56000,\n  \"discount_amount\": 0,\n  \"service_charge\": 0,\n  \"tax_amount\": 5600,\n  \"total_amount\": 61600\n}",
+ "finish_reason": "stop",
+ "prompt_tokens": 1142,
+ "completion_tokens": 189,
+ "latency_s": 7.151,
+ "model": "gemma4-12b-32k",
+ "created": "2026-12-28T15:36:53+00:00"
+}
