@@ -41,6 +41,7 @@ from src.deps import (  # noqa: F401  (get_extractor/get_store: re-exported for 
     get_extractor,
     get_store,
     json_or_none,
+    one_payload,
     review_threshold,
 )
 from src.llm import ExtractionError, images_from_bytes
@@ -121,11 +122,7 @@ class RecordIn(BaseModel):
         lambda v: json_or_none(v)
     )
 
-    @model_validator(mode="after")
-    def _one_payload(self):
-        if (self.result is None) == (self.record is None):
-            raise ValueError("Send exactly one of `result` or `record`")
-        return self
+    _one_payload = model_validator(mode="after")(one_payload)
 
 
 class RecordPatch(BaseModel):
@@ -367,9 +364,8 @@ def review_record(record_id: int, body: RecordPatch, store: StoreDep) -> StoredR
 
 # ---------------------------------------------------------------- routers
 
-from src.routers import checks  # noqa: E402  (routers import src.deps, not this module)
-from src.routers import query  # noqa: E402
-from src.routers import dashboard  # noqa: E402
+# the routers import src.deps, not this module
+from src.routers import checks, dashboard, query  # noqa: E402
 
 app.include_router(checks.router)
 app.include_router(query.router)

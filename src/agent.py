@@ -18,6 +18,7 @@ from src.schema import (
     ExtractionResponse,
     InvoiceData,
     RuleViolation,
+    changed_fields,
 )
 from src.validator import confidence_score, is_valid, validate
 
@@ -68,21 +69,6 @@ def merge_flagged(
         if i < len(original.line_items) and i < len(revised.line_items):
             setattr(merged.line_items[i], field, getattr(revised.line_items[i], field))
     return merged
-
-
-def changed_fields(before: InvoiceData, after: InvoiceData) -> list[str]:
-    """Paths whose value differs; an item list whose count changed is reported as `line_items`."""
-    out = [f for f in _SCALARS if getattr(before, f) != getattr(after, f)]
-    if len(before.line_items) != len(after.line_items):
-        out.append("line_items")
-    else:
-        out += [
-            f"line_items[{i}].{f}"
-            for i, (a, b) in enumerate(zip(before.line_items, after.line_items))
-            for f in LINE_ITEM_FIELDS
-            if getattr(a, f) != getattr(b, f)
-        ]
-    return out
 
 
 def nulled_fields(before: InvoiceData, after: InvoiceData) -> list[str]:

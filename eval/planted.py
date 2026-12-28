@@ -72,12 +72,11 @@ from eval.metrics import (
 from eval.normalize import field_match
 from src.llm import ExtractionError, LLMConfig
 from src.schema import (
-    LINE_ITEM_FIELDS,
-    SCALAR_FIELDS,
     CallStats,
     ExtractionResponse,
     GroundTruthRecord,
     InvoiceData,
+    changed_fields,
 )
 from src.validator import validate
 
@@ -166,17 +165,7 @@ def set_path(data: InvoiceData, path: str, value: Any) -> InvoiceData:
 def differing_paths(before: InvoiceData, after: InvoiceData) -> list[str]:
     """Paths whose values differ after normalization (eval.normalize.field_match); an item
     count change is reported as `line_items` (items are then not compared one by one)."""
-    out = [f for f in SCALAR_FIELDS if not field_match(f, getattr(after, f), getattr(before, f))]
-    if len(before.line_items) != len(after.line_items):
-        out.append("line_items")
-    else:
-        out += [
-            f"line_items[{i}].{f}"
-            for i, (a, b) in enumerate(zip(before.line_items, after.line_items))
-            for f in LINE_ITEM_FIELDS
-            if not field_match(f, getattr(b, f), getattr(a, f))
-        ]
-    return out
+    return changed_fields(before, after, same=lambda f, a, b: field_match(f, b, a))
 
 
 # ---------------------------------------------------------------- planting

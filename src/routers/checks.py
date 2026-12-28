@@ -10,7 +10,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from src import business, stats
-from src.deps import StoreDep, json_or_none, review_threshold
+from src.deps import StoreDep, json_or_none, one_payload, review_threshold
 from src.schema import ExtractionResponse, InvoiceData
 
 router = APIRouter(tags=["operations"])
@@ -31,11 +31,7 @@ class CheckIn(BaseModel):
         lambda v: json_or_none(v)
     )
 
-    @model_validator(mode="after")
-    def _one_payload(self):
-        if (self.result is None) == (self.record is None):
-            raise ValueError("Send exactly one of `result` or `record`")
-        return self
+    _one_payload = model_validator(mode="after")(one_payload)
 
 
 class CheckOut(BaseModel):

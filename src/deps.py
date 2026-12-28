@@ -61,3 +61,10 @@ def json_or_none(value: Any) -> Any:
             except json.JSONDecodeError:
                 return value  # let field validation report it
     return value
+
+
+def one_payload(body: Any) -> Any:
+    """Model validator for a body that takes an extraction result or a bare invoice record."""
+    if (body.result is None) == (body.record is None):
+        raise ValueError("Send exactly one of `result` or `record`")
+    return body
