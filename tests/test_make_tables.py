@@ -6,6 +6,7 @@ import re
 import pytest
 
 from report import make_tables as mt
+from report.tables import benchmark, common, operations
 from scripts import ops_simulate as ops
 
 
@@ -73,8 +74,8 @@ ASSISTANT = {
 @pytest.fixture
 def run(tmp_path, monkeypatch):
     """run(name=summary, ...) -> (exit code, {key: value}); tables are in tmp_path/generated."""
-    monkeypatch.setattr(mt, "ROOT", tmp_path)  # no data/ here: skips the CORD and vn statistics
-    monkeypatch.setattr(mt, "OUT", tmp_path / "generated")
+    monkeypatch.setattr(common, "ROOT", tmp_path)  # no data/ here: skips the CORD and vn statistics
+    monkeypatch.setattr(common, "OUT", tmp_path / "generated")
 
     def _run(argv=None, **summaries):
         for name, summary in summaries.items():
@@ -149,7 +150,7 @@ def test_ops_tables(run, tmp_path):
 
 
 def test_escaped_never_lists_other_subsets():
-    out = mt.ops_escaped([ops_row("vn_001", subset="vn", wrong=["vendor_name"])])
+    out = operations.ops_escaped([ops_row("vn_001", subset="vn", wrong=["vendor_name"])])
     assert "vn" not in out.replace("vendor", "") and "1 other record(s) omitted" in out
 
 
@@ -172,7 +173,7 @@ def test_ops_missing_and_null_fields_stay_undefined(run):
 
 def test_every_scenario_kind_has_an_expected_route():
     kinds = {s["kind"] for s in json.loads(ops.SCENARIOS.read_text())["invoices"]}
-    assert kinds == set(mt.OPS_SCENARIOS)
+    assert kinds == set(operations.OPS_SCENARIOS)
 
 
 def test_assistant(run, tmp_path):
@@ -230,7 +231,7 @@ def test_model_comparison_puts_models_side_by_side_per_subset():
         "qwen/vn/sp/fieldacc": r"65.6\%", "gemma/vn/sp/fieldacc": r"60.0\%",
         "qwenpl/subset/cord/repaired/frac": "90/90", "gemmapl/subset/cord/repaired/frac": "80/88",
     }  # fmt: skip
-    out = mt.model_comparison([("qwen", "qwen3.5-9b-24k"), ("gemma", "gemma4-12b-32k")], defs)
+    out = benchmark.model_comparison([("qwen", "qwen3.5-9b-24k"), ("gemma", "gemma4-12b-32k")], defs)
     assert (r"\hdr{Measure} & \hdr{CORD qwen3.5} & \hdr{CORD gemma4} & \hdr{Vietn. qwen3.5}"
             r" & \hdr{Vietn. gemma4}") in out  # fmt: skip
     assert r"Field accuracy, single pass & 94.0\% & 90.0\% & 65.6\% & 60.0\% \\" in out
